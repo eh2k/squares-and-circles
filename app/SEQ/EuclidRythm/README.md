@@ -2,8 +2,8 @@
 
 <img align="right" src="EuclidRythm.png" width=256px />
 
-Two Euclidean rhythms in time with the clock, each spreading its hits as evenly as possible over its steps. Four
-trigger outputs: A, B, A OR B, A AND B. Different lengths give polyrhythms.
+Four Euclidean rhythms in time with the clock on two pages (T1 and T2 on page 1, T3 and T4 on page 2), each spreading
+its hits as evenly as possible over its steps. Different lengths give polyrhythms.
 
 ```
 #LEN 8,  #HIT 3            x..x..x.
@@ -16,28 +16,31 @@ trigger outputs: A, B, A OR B, A AND B. Different lengths give polyrhythms.
 
 | Knob | Range | Default | |
 |---|---|---|---|
-| #LEN (A, B) | 0 ... 20 | 16 | steps. 0 silences the rhythm |
-| #HIT (A, B) | 0 ... 16 | 4 | hits |
-| #ROT (A, B) | 0 ... 32 | 0 | rotation in steps, modulo #LEN |
+| #LEN (T1 ... T4) | 0 ... 20 | 16 | steps. 0 silences the rhythm |
+| #HIT (T1 ... T4) | 0 ... 16 | 4 | hits |
+| #ROT (T1 ... T4) | 0 ... 32 | 0 | rotation in steps, modulo #LEN |
 
-Left encoder: A's #LEN, #HIT, #ROT. Right encoder: the same for B.
+Page 1: left encoder edits T1's #LEN, #HIT, #ROT; right encoder edits T2. Page 2: left encoder edits T3, right encoder
+edits T4.
 
-Each rhythm is drawn as a circle, first step at the top, clockwise: dot = hit, square = rotated start, small frame =
-current step. The shape in the middle lights on a hit. The top centre shows the clock's step counter.
+Each rhythm of the current page is drawn as a circle, first step at the top, clockwise: dot = hit, square = rotated
+start, small frame = current step. The shape in the middle shows the output (`T1`/`T2` on page 1, `T3`/`T4` on page 2)
+and lights up (inverted) on a hit. The top centre shows the clock's step counter. The screensaver shows all four
+rhythms at once, smaller: T1 and T3 in the top row, T2 and T4 in the bottom row.
 
 ## Inputs and outputs
 
 - CLOCK-SOURCE: `CLK` (internal, T1 or MIDI) or a trigger input with one pulse per step. One step per 16th.
-- RESET-TRIG: both rhythms restart. MIDI notes on the track's channel with velocity > 100 and a clock restart reset
+- RESET-TRIG: all four rhythms restart. MIDI notes on the track's channel with velocity > 100 and a clock restart reset
   too (not the notes of another track, `$<n>MIDI`).
 - Outputs (I/O page), all 5 V / 10 ms triggers:
 
 | Output | Trigger on |
 |---|---|
-| TRIG1-OUT | hits of A |
-| TRIG2-OUT | hits of B |
-| TRIGS-OR-OUT | A or B |
-| TRIGS-AND-OUT | A and B on the same step |
+| TRIG1-OUT | hits of T1 |
+| TRIG2-OUT | hits of T2 |
+| TRIG3-OUT | hits of T3 |
+| TRIG4-OUT | hits of T4 |
 
 ## How it works
 
@@ -46,10 +49,10 @@ on Euclidean rhythms). Integer math only, so it would also run on a Teensy 3.2.
 
 ## Notes
 
-- The step position is 8 bit, so both rhythms restart every 256 steps. With a length that doesn't divide 256 one
+- The step position is 8 bit, so all four rhythms restart every 256 steps. With a length that doesn't divide 256 one
   step plays out of turn there (#LEN 3, #HIT 1 hits on step 255 and again on 256).
 
-Code 4.7 KB, RAM 480 bytes.
+Code 4.8 KB, RAM 616 bytes.
 
 ## License and credits
 

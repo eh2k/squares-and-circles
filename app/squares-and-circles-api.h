@@ -60,6 +60,11 @@ constexpr uint32_t ENGINE_MODE_MIDI_OUT_ANY = 1 << 8;
 // (machine::soft_limit(): as it is up to 0.85, 1.0 at 1.3), after the part of the track's LEVEL below the middle
 // (turned down, a chord saturates less) and before the part above it; the FX sends get it raw (before LEVEL, unlimited)
 constexpr uint32_t ENGINE_MODE_SOFT_LIMIT = 1 << 9;
+// the app's malloc()/new may take internal SRAM where it is left, before the SDRAM (the DSM: the D2 SRAM of the apps'
+// code copies; src_DSM/code_ram.cpp fast_ram_alloc()): for a large buffer read at random every sample (a delay
+// memory), whose D-cache misses cost more than the code it may push out to the QSPI flash. Elsewhere and on an older
+// firmware nothing changes.
+constexpr uint32_t ENGINE_MODE_FAST_RAM = 1 << 10;
 
 #ifndef EXTERN_C
 #define EXTERN_C extern "C"

@@ -227,6 +227,10 @@ engine::addParam("Mode", &i, 0, LEN_OF(names) - 1, names); // int32 with value l
   middle and before the part above it: turned down, a chord saturates less. The FX sends to other tracks get it raw
   (before LEVEL, unlimited); the virtual signals get it limited without LEVEL. Don't limit the sum in the app then:
   SYNTH/plaits (not its drums) and SYNTH/DxFM use it.
+- `ENGINE_MODE_FAST_RAM` (set in `setup()` before the allocations): on the DSM the app's large `malloc()`/`new` blocks
+  go into the internal SRAM of the apps' code where it has room, else into the SDRAM as before. For a large buffer
+  read all over every sample (a delay memory). It takes that room from the code of engines loaded after it, which then
+  runs from the flash at 2 to 3 times the cycles. Elsewhere and on an older firmware the flag does nothing.
 
 ## Display (`gfx::`)
 
@@ -390,11 +394,21 @@ for (size_t i = 0; i < LEN_OF(_names); i++)
   the app reads with `fs_read()`. `app/dump.py` lists it in `app/index.json` `"data"`; the web app writes and updates it
   like an app. Large tables belong there rather than in the app: on the DSM0 an app is copied into
   the internal RAM only as a whole, and one too large for it runs from the QSPI flash at 2 to 3 times the cycles.
-  `.smp` is the only extension.
-- `ENGINE_NAME("CAT/@MAGIC")` registers one engine per flash blob whose content starts with `MAGIC`. The menu name is the
-  blob name, and `__data` points to the blob (`FX/FV1emu.cpp` `FX/@!FV1`, `DRUMKITS/DrumSynth.cpp` `DRUMKITS/@!RC8`).
+  `.smp` and `.loop` are the extensions (`app/dump.py` `DATA_EXTS`); a file in a folder of the app's has the same
+  name on the module, without that folder (`DRUMS/Breaks`: `loops/<Name>.loop` is `DRUMS/<Name>.loop`; the release
+  has none of them, the web app's Extras, [Breaks] writes the loops onto the module).
+- `ENGINE_NAME("CAT/@MAGIC")` registers one engine per flash blob whose content starts with `MAGIC`, and `__data`
+  points to the blob (`FX/FV1emu.cpp` `FX/@!FV1`, `DRUMKITS/DrumSynth.cpp` `DRUMKITS/@!RC8`). The menu name is `CAT/`
+  and the blob's name without its extension (`Marshall.nam`: `FX/Marshall`). The data of an
+  own app of that kind (models, tables, presets, swapped without a rebuild) goes over the web app's MCP: `blobs`
+  (`{ "<name>": "<base64>" }`, each beginning with `MAGIC`, names of up to 15 characters) of `build_app`, `emulator_run`
+  and `emulator_show` in the emulator, then [Install on module] (the app and its blobs as extras) or `install_data`
+  onto the module. Not as a RAM app (`load_app`, [Run on module]): that is one engine without data.
 - FatFS subset: `f_open/f_read/f_write/f_close/f_tell/f_size/f_opendir/f_findnext/f_closedir`. Volumes are `SD/`,
   `USB/`, `SYSTEM/` and `FLASH/`, as far as the module has them. Keep I/O per `process()` small (one frame per call).
+  `SYSTEM/` lists the flash blobs: the root those without a `/` and a folder for each part before one, `SYSTEM/<dir>`
+  the blobs `<dir>/<name>`; `machine::fs_read("<dir>/<name>")` gives one without a copy. `DRUMS/Breaks.cpp` `scan()`
+  finds its loops so (`SYSTEM/DRUMS`, the user's own in `SYSTEM/`).
 - Samples: `sample_u8/s8/Am6070(data, len, rate, shift)`, `sample_wav(data, len)`,
   `sample_wav_from_file(path, reuse)`, `sample_set_pos(s, pos, amp, decay)`,
   `sample_process(s, start, end, speed, cv_volts, outL, outR=nullptr)` and `sample_get_info()`.

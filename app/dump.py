@@ -104,16 +104,25 @@ def blob_engines(engines):
 # "data": the data blobs of the apps (DATA_EXTS), files next to an app's .bin that the app reads with
 # machine::fs_read() (app/SYNTH/Elements/Elements.smp, the exciter samples), keyed by the blob name on the module,
 # <GROUP>/<file> as the rc8 kits (a "/": in the chain of apps, updated in place like an app):
-# {"SYNTH/Elements.smp": {"file": "SYNTH/Elements/Elements.smp", "app": "SYNTH/Elements/Elements.bin"}}
-DATA_EXTS = (".smp",)
+# {"SYNTH/Elements.smp": {"file": "SYNTH/Elements/Elements.smp", "app": "SYNTH/Elements/Elements.bin"}}; the drum
+# loops of DRUMS/Breaks (app/DRUMS/Breaks/loops/Amen.loop: DRUMS/Amen.loop), which it finds in the flash's folder
+# SYSTEM/DRUMS. A file in a folder of the app's (loops/) has the same name on the module, without that folder; a name
+# twice stops it
+DATA_EXTS = (".smp", ".loop")
 
 def data_blobs(apps):
     data = {}
     for app in apps:
         folder = os.path.dirname(app)
-        for f in sorted(os.listdir(os.path.join(workingdir, folder))):
-            if f.endswith(DATA_EXTS):
-                data[folder.split("/")[0] + "/" + f] = {"file": folder + "/" + f, "app": app}
+        for root, dirs, files in sorted(os.walk(os.path.join(workingdir, folder))):
+            dirs.sort()
+            for f in sorted(files):
+                if f.endswith(DATA_EXTS):
+                    name = folder.split("/")[0] + "/" + f
+                    path = os.path.relpath(os.path.join(root, f), workingdir).replace(os.sep, '/')
+                    if name in data:
+                        sys.exit("app/dump.py: the data blob %s twice: %s, %s" % (name, data[name]["file"], path))
+                    data[name] = {"file": path, "app": app}
     return data
 
 def write_index():

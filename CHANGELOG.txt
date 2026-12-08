@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+== 2026-12-XX
+   * New Engines:
+     * DRUMS/Breaks: drum loops in time with the clock, a 16th of the clock a 16th of the loop: Beats (each 16th at
+       the loop's own pitch at any tempo; Pitch and V/OCT), Slice (chopped, with gaps) or Tape (the pitch goes with
+       the tempo); Var plays other 16ths of the loop, Repeat the steps before again (Rep.Len 1/4 ... 1/32); the
+       triggers BD, SD, HH (MIDI notes 36, 38, 42) jump to a kick, snare or hat of the loop. The loops are not part
+       of the release: the web app's Extras, [Breaks] packs 32 breaks of yaxu/clean-breaks in the browser (each to
+       listen to first) and writes the ones checked; a loop of one's own with break_pack.py
+     * FILTER/PoleMorph: a morphing pole/zero filter (12 poles) in the spirit of the 1990s samplers, six models
+       (Vowels, LP>HP, Phaser, Cross, Metal, Pk>Ntch) morphed with MRPH, its response live on the display; stereo,
+       also as INSERT-FX
+   * Bugfix:
+     * Drum kits with a long name (DRUMKITS/ and 12 characters or more with the extension, a kit of one's own) read
+       past the end of the name's buffer at power-on and could overwrite memory there
+   * Enhancements:
+     * SEQ/EuclidRythm: four independent Euclidean rhythms on two pages (T1/T2 on page 1, T3/T4 on page 2) with
+       outputs TRIG1..TRIG4 (replacing TRIGS-OR and TRIGS-AND); existing patches keep T1/T2
+     * DSM0: app API ENGINE_MODE_FAST_RAM, an app's malloc() in the fast internal SRAM instead of the SDRAM where
+       there is room (a delay memory of 128 KB read every sample: about 25 % less CPU, half the peak)
+     * Web app: [Monitor] (CPU load, inputs, output levels, MIDI in, the last crash) and [Remote] (display, keys,
+       parameters, MIDI keyboard, clock and MIDI settings) for every connected module, in its card on the Module
+       page; Remove Extras removes only the extras checked; the firmware list says when GitHub's request limit is hit
+     * Emulator: an audio file of one's own (WAV, MP3, FLAC, ..., also on the iPad) or the Amen break as [IN] of the
+       effects and filters, a BPM field, the app's size, RAM and estimated CPU load; a link with ?sha=<commit> plays
+       the apps of an older release, [Install on module] installs a release app the module does not have
+     * Let's vibe: a code editor with syntax highlighting and a README tab, several apps kept in the browser, longer
+       share links (too long ones as a .zip), the engines of an app with data blobs, [Screensaver]; over MCP also
+       the drum ROMs of the Extras (install_roms) and the data of one's own apps (install_data)
+
 == 2026-11-24
    * New Engines:
      * DRUMS/VA909-BD, VA909-SD, VA909-RS, VA909-CP, VA909-Toms (one app, DRUMS/VA-909): the TR-909's bass drum,

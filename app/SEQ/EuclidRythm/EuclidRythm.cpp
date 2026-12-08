@@ -96,172 +96,131 @@ bool pre_start = false;
 uint8_t seq_pos = UINT8_MAX;
 int32_t swing = 128;
 
-void draw_eclid_cyrcle(int x, int y, uint8_t pattern[64], int _len, int rot)
+static void draw_eclid_cyrcle(int cx, int cy, int div, int nr, int cr, uint8_t pattern[64], int _len, int rot,
+                              const char *label, bool square)
 {
-    auto pattern2 = pattern;
-
-    int xx = x;
-    int yy = y;
-
-    if (_len > 0 && (fpsin((INT16_MAX / (_len))) / 194) > 6)
+    if (_len > 0 && (fpsin(INT16_MAX / _len) / div) > nr * 2)
     {
-        gfx::drawCircle(xx + 3, 31 + 3, 21);
+        gfx::drawCircle(cx, cy, 4096 / div);
 
         for (int i = 0; i < _len; i++)
         {
-            int a = (INT16_MAX / (_len)) * i;
+            int a = (INT16_MAX / _len) * i;
 
             if (MOD(i, 2) == 1)
                 a += (-128 + swing) * (INT16_MAX / _len) / 6;
 
-            int x = fpsin(a) / 194;
-            int y = -fpcos(a) / 194;
-            x += xx;
-            y += yy;
-
-            gfx::clearCircle(x + 3, y + 3, 3);
+            gfx::clearCircle(cx + fpsin(a) / div, cy - fpcos(a) / div, nr);
         }
     }
 
     for (int i = 0; i < _len; i++)
     {
-        int a = (INT16_MAX / (_len)) * i;
+        int a = (INT16_MAX / _len) * i;
 
         if (MOD(i, 2) == 1)
             a += (-128 + swing) * (INT16_MAX / _len) / 6;
 
-        int dx = fpsin(a);
-        int dy = -fpcos(a);
+        int px = cx + fpsin(a) / div;
+        int py = cy - fpcos(a) / div;
 
-        int x = xx + dx / 194;
-        int y = yy + dy / 194;
-
-        if (pattern[i] || pattern2[i])
-            gfx::fillRect(x + 2, y + 2, 3, 3); // gfx::drawXbm(x, y, 7, 7, xmb_filled_circle_7x7);
+        if (pattern[i])
+            gfx::fillRect(px - 1, py - 1, 3, 3);
 
         if (i == rot)
-            gfx::drawRect(x, y, 7, 7);
+            gfx::drawRect(px - nr, py - nr, nr * 2 + 1, nr * 2 + 1);
         else
-            gfx::drawCircle(x + 3, y + 3, 3); //
+            gfx::drawCircle(px, py, nr);
 
-        bool cursor = i == MOD(seq_pos, _len);
-
-        if (cursor && !pre_start)
-            gfx::drawRect(x + 1, y + 1, 5, 5);
+        if (i == MOD(seq_pos, _len) && !pre_start)
+        {
+            int c = nr == 3 ? 2 : 3;
+            gfx::drawRect(px - c, py - c, c * 2 + 1, c * 2 + 1);
+        }
     }
 
-    if (playing && pre_start && MOD(millis(), 300) > 150)
+    if (!(playing && pre_start && MOD(millis(), 300) > 150))
     {
-    }
-    else
-    {
-        int x = xx - 2;
-        int y = 40 - 7;
         if (_len > 0 && pattern[seq_pos % _len])
         {
-            if (x < 64)
-                gfx::fillRect(x - 3, y - 7, 17, 17);
+            if (square)
+                gfx::fillRect(cx - cr, cy - cr, cr * 2 + 1, cr * 2 + 1);
             else
-                gfx::fillCircle(x + 5, y + 1, 8);
+                gfx::fillCircle(cx, cy, cr);
+            gfx::clearRect(cx - 4, cy - 2, 9, 5);
+            gfx::drawStringCenter(cx + 1, cy - 2, label, 0);
+            gfx::invertRect(cx - 4, cy - 2, 9, 5);
         }
         else
         {
-            if (x < 64)
-                gfx::drawRect(x - 2, y - 7, 16, 16);
+            if (square)
+                gfx::drawRect(cx - cr, cy - cr, cr * 2 + 1, cr * 2 + 1);
             else
-                gfx::drawCircle(x + 5, y + 1, 8);
+                gfx::drawCircle(cx, cy, cr);
+            gfx::drawStringCenter(cx + 1, cy - 2, label, 0);
         }
     }
 }
 
-int32_t len = 16;
-int32_t pulses = 4;
-int32_t rotate = 0;
+static int32_t _len[4] = {16, 16, 16, 16};
+static int32_t _hit[4] = {4, 4, 4, 4};
+static int32_t _rot[4] = {0, 0, 0, 0};
 
-int32_t lenB = 16;
-int32_t pulsesB = 4;
-int32_t rotateB = 0;
+static int32_t _lastLen[4] = {-1, -1, -1, -1};
+static int32_t _lastHit[4] = {-1, -1, -1, -1};
+static int32_t _lastRot[4] = {-1, -1, -1, -1};
 
-int16_t *out_trig0;
-int16_t *out_trig1;
-int16_t *out_trig_or;
-int16_t *out_trig_and;
+static uint8_t _pattern[4][64] = {};
+static uint8_t _gate[4] = {0, 0, 0, 0};
+static int16_t *_out[4] = {};
 
 void engine::setup()
 {
-    engine::addParam("#LEN", &len, 0, 20);
-    engine::addParam("#LEN", &lenB, 0, 20);
-    engine::addParam("#HIT", &pulses, 0, 16);
-    engine::addParam("#HIT", &pulsesB, 0, 16);
-    engine::addParam("#ROT", &rotate, 0, 32);
-    engine::addParam("#ROT", &rotateB, 0, 32);
+    // Page 1: rhythms A and B. Page 2: rhythms C and D.
+    engine::addParam("#LEN", &_len[0], 0, 20);
+    engine::addParam("#LEN", &_len[1], 0, 20);
+    engine::addParam("#HIT", &_hit[0], 0, 16);
+    engine::addParam("#HIT", &_hit[1], 0, 16);
+    engine::addParam("#ROT", &_rot[0], 0, 32);
+    engine::addParam("#ROT", &_rot[1], 0, 32);
 
-    out_trig0 = engine::outputBuffer_i16(OUT_TRIG "1");
-    out_trig1 = engine::outputBuffer_i16(OUT_TRIG "2");
-    out_trig_or = engine::outputBuffer_i16(OUT_TRIG "S-OR");
-    out_trig_and = engine::outputBuffer_i16(OUT_TRIG "S-AND");
+    engine::addParam("\f#LEN", &_len[2], 0, 20);
+    engine::addParam("#LEN", &_len[3], 0, 20);
+    engine::addParam("#HIT", &_hit[2], 0, 16);
+    engine::addParam("#HIT", &_hit[3], 0, 16);
+    engine::addParam("#ROT", &_rot[2], 0, 32);
+    engine::addParam("#ROT", &_rot[3], 0, 32);
+
+    _out[0] = engine::outputBuffer_i16(OUT_TRIG "1");
+    _out[1] = engine::outputBuffer_i16(OUT_TRIG "2");
+    _out[2] = engine::outputBuffer_i16(OUT_TRIG "3");
+    _out[3] = engine::outputBuffer_i16(OUT_TRIG "4");
 }
 
-uint8_t pattern[64] = {};
-uint8_t pattern2[64] = {};
-
 constexpr uint8_t TRIG_FRAMES = 10 * SAMPLE_RATE / FRAME_BUFFER_SIZE / 1000; // 10 ms
-uint8_t gate_until_t = 0;
-uint8_t gate_until2_t = 0;
 uint8_t next_clock = 1;
 
-int hit1 = 0;
-int hit2 = 0;
-
-char debug[128] = {};
-
-static int32_t _last_len = -1;
-static auto _last_pulses = pulses;
-static auto _last_rotate = rotate;
-
-static int32_t _last_lenB = -1;
-static auto _last_pulsesB = pulsesB;
-static auto _last_rotateB = rotateB;
-
-void update_seq_pattern()
+static void update_seq_pattern()
 {
-    if (_last_len != len || _last_pulses != pulses || _last_rotate != rotate || _last_lenB != lenB ||
-        _last_pulsesB != pulsesB || _last_rotateB != rotateB)
+    for (int i = 0; i < 4; i++)
     {
-        _last_len = len;
-        _last_pulses = pulses;
-        _last_rotate = rotate;
-
-        _last_lenB = lenB;
-        _last_pulsesB = pulsesB;
-        _last_rotateB = rotateB;
-
-        pre_start = false;
-
-        make_pattern(pattern, len, pulses, rotate);
-        make_pattern(pattern2, lenB, pulsesB, rotateB);
+        if (_lastLen[i] != _len[i] || _lastHit[i] != _hit[i] || _lastRot[i] != _rot[i])
+        {
+            _lastLen[i] = _len[i];
+            _lastHit[i] = _hit[i];
+            _lastRot[i] = _rot[i];
+            pre_start = false;
+            make_pattern(_pattern[i], _len[i], _hit[i], _rot[i]);
+        }
     }
-
-    const uint32_t steps = engine_sync::steps();
 
     if (engine_sync::stepChanged())
     {
-        seq_pos = steps;
+        seq_pos = engine_sync::steps();
 
-        bool trig = len > 0 ? pattern[seq_pos % len] : false;
-
-        if (trig)
-        {
-            hit1 = 64;
-            gate_until_t += TRIG_FRAMES;
-        }
-
-        bool trig2 = lenB > 0 ? pattern2[seq_pos % lenB] : false;
-        if (trig2)
-        {
-            hit2 = 64;
-            gate_until2_t += TRIG_FRAMES;
-        }
+        for (int i = 0; i < 4; i++)
+            if (_len[i] > 0 && _pattern[i][seq_pos % _len[i]])
+                _gate[i] = TRIG_FRAMES;
     }
 }
 
@@ -269,8 +228,9 @@ void engine::process()
 {
     if (!playing)
     {
-        gate_until_t = gate_until2_t = 0;
-        seq_pos = len - 1;
+        for (int i = 0; i < 4; i++)
+            _gate[i] = 0;
+        seq_pos = _len[0] - 1;
         next_clock = 1;
         pre_start = true;
         return;
@@ -278,29 +238,15 @@ void engine::process()
 
     update_seq_pattern();
 
-    int32_t trig = 0;
-
-    if (gate_until_t > 0)
+    for (int i = 0; i < 4; i++)
     {
-        --gate_until_t;
-        trig = 5 * PITCH_PER_OCTAVE; // 5V
-    }
-
-    std::fill_n(out_trig0, FRAME_BUFFER_SIZE, trig);
-
-    trig = 0;
-    if (gate_until2_t > 0)
-    {
-        --gate_until2_t;
-        trig = 5 * PITCH_PER_OCTAVE; // 5V
-    }
-
-    std::fill_n(out_trig1, FRAME_BUFFER_SIZE, trig);
-
-    for (size_t i = 0; i < FRAME_BUFFER_SIZE; i++)
-    {
-        out_trig_or[i] = std::max(out_trig0[i], out_trig1[i]);
-        out_trig_and[i] = std::min(out_trig0[i], out_trig1[i]);
+        int32_t trig = 0;
+        if (_gate[i] > 0)
+        {
+            --_gate[i];
+            trig = 5 * PITCH_PER_OCTAVE; // 5V
+        }
+        std::fill_n(_out[i], FRAME_BUFFER_SIZE, trig);
     }
 }
 
@@ -309,13 +255,24 @@ void engine::draw()
     char tmp[16];
     sprintf(tmp, "%02d", engine_sync::step());
     gfx::drawStringCenter(64, 12, tmp, 0);
-    draw_eclid_cyrcle(36, 31, pattern, _last_len, _last_rotate);
-    draw_eclid_cyrcle(36 + 49, 31, pattern2, _last_lenB, _last_rotateB);
+
+    if (engine::isParamOnPage(&_len[2]))
+    {
+        draw_eclid_cyrcle(39, 34, 194, 3, 8, _pattern[2], _lastLen[2], _lastRot[2], "T3", true);
+        draw_eclid_cyrcle(88, 34, 194, 3, 8, _pattern[3], _lastLen[3], _lastRot[3], "T4", false);
+    }
+    else
+    {
+        draw_eclid_cyrcle(39, 34, 194, 3, 8, _pattern[0], _lastLen[0], _lastRot[0], "T1", true);
+        draw_eclid_cyrcle(88, 34, 194, 3, 8, _pattern[1], _lastLen[1], _lastRot[1], "T2", false);
+    }
 }
 
 void engine::screensaver()
 {
     gfx::clearRect(0, 0, 128, 64);
-    draw_eclid_cyrcle(36 - 4, 31, pattern, _last_len, _last_rotate);
-    draw_eclid_cyrcle(36 + 49 + 4, 31, pattern2, _last_lenB, _last_rotateB);
+    draw_eclid_cyrcle(19, 19, 256, 2, 7, _pattern[0], _lastLen[0], _lastRot[0], "T1", true);
+    draw_eclid_cyrcle(49, 44, 256, 2, 7, _pattern[1], _lastLen[1], _lastRot[1], "T2", false);
+    draw_eclid_cyrcle(78, 19, 256, 2, 7, _pattern[2], _lastLen[2], _lastRot[2], "T3", true);
+    draw_eclid_cyrcle(108, 44, 256, 2, 7, _pattern[3], _lastLen[3], _lastRot[3], "T4", false);
 }

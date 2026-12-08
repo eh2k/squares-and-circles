@@ -12,12 +12,14 @@
     "DRUMS/808ish-BD/808ish-BD.bin",
     "DRUMS/808ish-HiHat/808ish-HiHat.bin",
     "DRUMS/808ish-SD/808ish-SD.bin",
+    "DRUMS/Breaks/Breaks.bin",
     "DRUMS/Claps/Claps.bin",
     "DRUMS/Djembe/Djembe.bin",
     "DRUMS/FM-Drum/FM-Drum.bin",
     "DRUMS/TR909-HiHat/TR909-HiHat.bin",
     "DRUMS/VA-909/VA-909.bin",
     "FILTER/MoogLadder/MoogLadder.bin",
+    "FILTER/PoleMorph/PoleMorph.bin",
     "FILTER/SVF/SVF.bin",
     "FX/Compressor/Compressor.bin",
     "FX/Delay/Delay.bin",
@@ -88,6 +90,9 @@
     "DRUMS/808ish-SD/808ish-SD.bin": [
       "DRUMS/808ish-SD"
     ],
+    "DRUMS/Breaks/Breaks.bin": [
+      "DRUMS/Breaks"
+    ],
     "DRUMS/Claps/Claps.bin": [
       "DRUMS/Claps"
     ],
@@ -109,6 +114,9 @@
     ],
     "FILTER/MoogLadder/MoogLadder.bin": [
       "FILTER/MoogLadder"
+    ],
+    "FILTER/PoleMorph/PoleMorph.bin": [
+      "FILTER/PoleMorph"
     ],
     "FILTER/SVF/SVF.bin": [
       "FILTER/SVF"
