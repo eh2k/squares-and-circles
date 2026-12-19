@@ -1,36 +1,117 @@
-> Feedback welcome: Feel free to leave a message or any hints in the ["General Feedback"](https://github.com/eh2k/squares-and-circles/issues/1) issue.
-
-# □︎●︎ [![WebFlasher](https://img.shields.io/badge/Web-Flasher-blue)](https://eh2k.github.io/□●/flash/?firmware) [![MODULAGrid](https://img.shields.io/badge/MODULAR-Grid-white)](https://www.modulargrid.net/e/modules/browser?SearchName=squares+and+circles&SearchShowothers=1)
-
 <!-- ⧉⦾ ⧇ ⟥⧂ -->
-**squares-and-circles** is an alternate firmware for the Eurorack module Ornament & Crime (O_C), specifically targeting the Teensy 4.0.
+# □︎●︎ squares-and-circles
 
->  <a href="CHANGELOG.txt">CHANGELOG.txt</a> · New here? Start with the <a href="quick-start.md">Quick start</a>
+[![Try it in the browser](https://img.shields.io/badge/Try_it-in_the_browser-brightgreen)](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=SYNTH/Plaits) [![WebFlasher](https://img.shields.io/badge/Web-Flasher-blue)](https://eh2k.github.io/□●/flash/?firmware) [![MODULAGrid](https://img.shields.io/badge/MODULAR-Grid-white)](https://www.modulargrid.net/e/modules/browser?SearchName=squares+and+circles&SearchShowothers=1)
 
-## ■ Demos
+**Four tracks, 60+ engines, one module.** squares-and-circles is an alternate firmware for the Eurorack module
+Ornament & Crime (O_C) with a Teensy 4.0. It turns the module into a small groovebox: drum machines, synth voices,
+effects, sequencers and CV tools, any of them on any of four tracks, patched and modulated inside the module.
+
+<p align="center">
+  <img src="doc/gif/EuclidRythm.gif" width="24%" alt="SEQ/EuclidRythm" />
+  <img src="doc/gif/303-Patterns.gif" width="24%" alt="SEQ/303-Patterns" />
+  <img src="doc/gif/VA-303.gif" width="24%" alt="SYNTH/VA-303" />
+  <img src="doc/gif/PoleMorph.gif" width="24%" alt="FILTER/PoleMorph" />
+</p>
+
+<p align="center">
+  <b><a href="https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=SYNTH/Plaits">▶ Try it in your browser</a></b> ·
+  <b><a href="https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?firmware">Install / update</a></b> ·
+  <b><a href="quick-start.md">Quick start</a></b> ·
+  <b><a href="#build-your-own-engine">Build your own engine</a></b> ·
+  <a href="CHANGELOG.txt">Changelog</a>
+</p>
+
+## Highlights
+
+* **60+ engines**, each one a separately compiled app that the firmware loads at runtime ([full list](#engines)):
+  * **Drums**: the TR-909's voices modelled from its circuit (VA-909), 808- and 909-style voices, FM drum, claps,
+    djembe, drum loops in time with the clock (Breaks), ROM drum machines (TR-707, RZ-1, DMX, Linn) and DrumSynth
+    kits (TR-808, TR-909, TR-606, CR-78, ...)
+  * **Synths**: Mutable Instruments' Plaits (all 16 models, speech included), Braids and Rings, DX7-style FM with
+    patch banks (DxFM), SAM speech, a TB-303 modelled from its circuit, with Devil Fish mods (VA-303)
+  * **Effects and filters**: reverbs (Dattorro, ReverbSC, gated, ...), a clock-synced delay, Juno-60 chorus, drive,
+    compressor, ducker, FV-1 programs; SVF, Moog ladder and a morphing pole/zero filter (PoleMorph)
+  * **Sequencers and CV**: Euclidean rhythms and arpeggiator, Turing Machine, 303 patterns, clock output; LFO,
+    envelopes, envelope follower, scope, FFT, tuner, MIDI monitor
+* **Four tracks, patched in software**: any jack as trigger, V/OCT, clock or audio source of any track; the CV outputs
+  of a track as virtual signals for the others (a sequencer plays a drum without a cable); up to two insert effects
+  per track; mono or stereo, several tracks mixed on one output
+* **A modulation on every parameter**: CV (thru, slew, sample & hold, track & hold), random, envelope, LFO, envelope
+  follower, Turing Machine, 4-step sequencer
+* **Clock and MIDI**: internal clock, clock on T1 or over MIDI; USB MIDI plays the tracks, CCs turn their parameters,
+  program changes load engines
+* **USB audio interface**: class compliant, 48 kHz stereo; record the mix on the computer, play the computer through
+  the module's outputs and effects
+* **Patches** stored on the module, the last one back at power-on
+* **Everything in the browser** (Chrome, Edge): install and update the firmware, add and remove engines, drum ROMs
+  and breaks, watch the module live and play it remotely
+
+## Try it without a module
+
+The web app runs the firmware compiled to WebAssembly: choose an engine, trigger it, turn its knobs, and feed the
+effects and filters with an audio file of your own or the Amen break. For example
+[SYNTH/Plaits](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=SYNTH/Plaits),
+[SYNTH/VA-303](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=SYNTH/VA-303),
+[DRUMS/VA909-BD](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=DRUMS/VA909-BD) or
+[FILTER/PoleMorph](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?emu=FILTER/PoleMorph).
+
+## Demos
 
 | [![](https://img.youtube.com/vi/WQj3YqGpxRU/0.jpg)](https://www.youtube.com/watch?v=WQj3YqGpxRU) | [![](https://img.youtube.com/vi/QdlwETEaE3A/0.jpg)](https://youtu.be/QdlwETEaE3A) | [![](https://img.youtube.com/vi/lb-pbm1ddRw/0.jpg)](https://youtu.be/lb-pbm1ddRw) | [![](https://img.youtube.com/vi/J1vmVwwdVU4/0.jpg)](https://youtu.be/J1vmVwwdVU4)
 |--|--|--|--|
 
+## How it works
+
+<img src="doc/quick-start/signal-flow.png" />
+
+Similar to the Monomachine and Machinedrum, the module runs four fully configurable engine instances, the tracks.
+Each track can be assigned a drum, synthesizer, effect, sequencer or CV engine, controlled by trigger inputs, CV
+inputs, the clock or MIDI. The hardware ports and the signals the engines generate are routed inside the module to
+any engine: the mono audio of an oscillator on one track, for example, goes into a stereo effect on the next.
+
+## Get started
+
+1. **Hardware**: an Ornament & Crime with a Teensy 4.0, see the
+   [wiki](https://github.com/eh2k/squares-and-circles/wiki/Ornament%E2%80%90and%E2%80%90Crime) (also for the optional
+   DAC mod).
+2. **Install**: open the [web app](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/?firmware) in Chrome or Edge and
+   connect the module over USB. It installs the firmware and the engines and keeps them up to date.
+3. **Learn**: the [Quick start](quick-start.md) builds a first patch with drums, a synth voice, a sequencer, an effect
+   and a modulation in about 15 minutes. The [manual](#manual) below covers every page.
+
+## Build your own engine
+
+Every engine is a small C++ file against one header, [`app/squares-and-circles-api.h`](app/squares-and-circles-api.h):
+a `setup()` that registers the knobs, a `process()` that fills 24 samples, an optional `draw()`. The firmware derives
+the inputs and outputs from what the app uses. The guide [`app/CLAUDE.md`](app/CLAUDE.md), written for people and AI
+assistants alike, starts with a complete oscillator in about 40 lines; the apps in [`app/`](app/) are the examples.
+
+* **In the browser, [Let's vibe](https://eh2k.github.io/%E2%96%A1%E2%97%8F/flash/#vibe)**: connect your own AI
+  assistant (Claude Code, claude.ai, VS Code with Copilot, any MCP client) to the web app and describe the engine; it
+  writes the app, builds it and plays it in the emulator, and [Run on module] tries it on your O_C without flashing.
+  No toolchain needed.
+* **Locally**: `bash app/build.sh` builds the apps with an arm-none-eabi-gcc it fetches itself.
+
+## Feedback & community
+
+* Questions, ideas and patches to share go to [Discussions](https://github.com/eh2k/squares-and-circles/discussions),
+  general feedback to the ["General Feedback"](https://github.com/eh2k/squares-and-circles/issues/1) issue, bugs to the
+  [issues](https://github.com/eh2k/squares-and-circles/issues).
+* If you like the project, a ⭐ helps others find it.
+
 ## Acknowledgments & Credits
 
-Thanks to the creators of ornament & crime (o_C) and PJRC for the Teensy, and all those who have worked on the [code and algorithms](https://github.com/eh2k/squares-and-circles/wiki/credits) that are reused here, especially Mutable Instruments.
+Thanks to the creators of ornament & crime (o_C) and PJRC for the Teensy, and all those who have worked on the code and algorithms that are reused here (named under "License and credits" in the README of each [engine](#engines)), especially Mutable Instruments.
 They served a great source of learning and provided a huge playground and the foundation for this project.
 
-## Motivation / Challenge
+---
 
-<img align="right" src="doc/u_oc.png" width=160px />
+# Manual
 
+The reference of every page; the [Quick start](quick-start.md) is the shorter way in.
 
-Given are the following ingredients: Two buttons, two encoders and a 128x64 display. Sixteen I/O ports (4x trigs, 4x cv and 4x dac) and a Cortex-M7.
-
-Damn many possibilities to complicate it. Mono, stereo and then again CV. A tricky task to design a simple UI logic, not get lost in menu diving, and to get as much out of the hardware as possible (work in progress).
-
-## Concept
-
-Similar to the Monomachine and Machinedrum, this device features four fully configurable engine instances. Each instance can be assigned a synthesizer, effects, or sequencer engine, which can be controlled via trigger inputs, CV inputs, or clock signals.
-
-The available engine types include drums, synthesizers, oscillators, sequencers, and audio processors. The hardware ports and the generated output signals can be internally routed to any engine. For example, you can route the mono audio signal from an oscillator engine to a neighboring effects engine with stereo outputs, enabling seamless signal chaining.
+## Controls
 
 * [Short Press [LEFT]/[RIGHT]] scrolls through the 4 machine-tracks; an engine with a second page of parameters (SYNTH/VA-303) comes with its pages on the way, then the pages of the track's insert effects (`+1 FX/...`, see [Insert FX](#insert-fx)) (track 1 page 1, track 1 page 2, track 1 insert, track 2, ...; the channel bar shows the page in the track's segment). A drum kit (DRUMKITS/*) has its mix page after its parameters, while two instruments or more play (their own TRIGs, MIDI): LEVEL and PAN of each instrument.
 * [Long press [LEFT]] enters the machine-selection-page.
@@ -44,7 +125,7 @@ The available engine types include drums, synthesizers, oscillators, sequencers,
 <br/>
 <div style="page-break-after: always;"></div>
 
-# Machines <sup>[wiki](https://github.com/eh2k/squares-and-circles/wiki/%E2%96%A1%EF%B8%8E%E2%97%8F%EF%B8%8E-Machines-&-Engines)</sup>
+## Machines
 
 <img align="right" src="doc/menu_engines.png" width=196px />
 
@@ -365,9 +446,9 @@ In case the MIDI-Control is enabled, the row **CHANNELS** sets the Midi-Channels
     - Gate: NoteOn until NoteOff
     - CV: 0V = Key 60
   - an engine with a Midi-Channel counts as triggered, as with a TRIG-INPUT: its envelope plays the notes (e.g. `SYNTH/Braids` has `Decay` instead of `Level`), there is no drone without TRIG-INPUT
-  - [Multi-Trig-Drum-Engines](https://github.com/eh2k/squares-and-circles/wiki/DrumSynth)
+  - [Multi-Trig-Drum-Engines](app/DRUMKITS/DrumSynth/README.md#inputs-and-outputs) (DRUMKITS)
     - In case trigger to `-` - individual drums/instruments are triggered by individual keys:
-        - GM Standard Drum Map: https://github.com/eh2k/squares-and-circles/wiki/TR707#midi-mapping
+        - GM Standard Drum Map, e.g. [DRUMKITS/TR-707](app/DRUMKITS/TR-707/README.md#instruments)
         - keys the drum machine does not map are silent (an app without a key map: keys 60-75 for instrument 1-16)
         
 ### - **USB-Audio**:
@@ -387,7 +468,7 @@ In case the MIDI-Control is enabled, the row **CHANNELS** sets the Midi-Channels
     - A device without that shows why (e.g. "no 48k/16bit out", "async out").
     - The microphone stays muted on the device's own headphones.
 
-# Patch Storage
+## Patch Storage
 <img align="right" src="doc/patch_storage_load.png" width=196px />
 
 > [Long press `L-ENC + R-ENC`] to enter the patch storage page
@@ -399,7 +480,7 @@ In case the MIDI-Control is enabled, the row **CHANNELS** sets the Midi-Channels
   * Load `(empty)` - restores all engines to `GND/-` <img align="right" src="doc/patch_storage_save.png" width=196px />
   * Save on `(empty)` adds a new patch slot<br clear="right"/>
 
-# Supported Hardware
+## Supported Hardware
 
  * [Ornament-and-Crime T4.0](https://github.com/eh2k/squares-and-circles/wiki/Ornament%E2%80%90and%E2%80%90Crime)
  * [Squares-and-Circles DSM0](https://github.com/eh2k/squares-and-circles/wiki/Squares&Circles-D_SM-Prototype)
@@ -445,6 +526,17 @@ To calibrate the ADC `0V` reference, remove all patch cables from the module. Us
 * The output voltage is set by the cv input voltage (DACx = ADCx).
 
 <br clear="right"/>
+
+# About
+
+## Motivation / Challenge
+
+<img align="right" src="doc/u_oc.png" width=160px />
+
+
+Given are the following ingredients: Two buttons, two encoders and a 128x64 display. Sixteen I/O ports (4x trigs, 4x cv and 4x dac) and a Cortex-M7.
+
+Damn many possibilities to complicate it. Mono, stereo and then again CV. A tricky task to design a simple UI logic, not get lost in menu diving, and to get as much out of the hardware as possible (work in progress).
 
 ## ⧉ Conclusions and the future
 

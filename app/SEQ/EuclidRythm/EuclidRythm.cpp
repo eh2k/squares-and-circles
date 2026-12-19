@@ -173,6 +173,12 @@ static int32_t _lastRot[4] = {-1, -1, -1, -1};
 static uint8_t _pattern[4][64] = {};
 static uint8_t _gate[4] = {0, 0, 0, 0};
 static int16_t *_out[4] = {};
+// TRIG12-OR, TRIG12-AND: T1 or T2, T1 and T2 on the same step, the outputs 3 and 4 TRIGS-OR, TRIGS-AND of the
+// releases before 2026-12-08 (now behind TRIG1..TRIG4: a patch of 2026-12-08 keeps its outputs). A firmware before
+// 2026-11-15 has 4 CV outputs and returns nullptr for these: they write into _no_out then
+static int16_t *_out_or = nullptr;
+static int16_t *_out_and = nullptr;
+static int16_t _no_out[FRAME_BUFFER_SIZE];
 
 void engine::setup()
 {
@@ -195,6 +201,12 @@ void engine::setup()
     _out[1] = engine::outputBuffer_i16(OUT_TRIG "2");
     _out[2] = engine::outputBuffer_i16(OUT_TRIG "3");
     _out[3] = engine::outputBuffer_i16(OUT_TRIG "4");
+    _out_or = engine::outputBuffer_i16(OUT_TRIG "12-OR");
+    _out_and = engine::outputBuffer_i16(OUT_TRIG "12-AND");
+    if (_out_or == nullptr)
+        _out_or = _no_out;
+    if (_out_and == nullptr)
+        _out_and = _no_out;
 }
 
 constexpr uint8_t TRIG_FRAMES = 10 * SAMPLE_RATE / FRAME_BUFFER_SIZE / 1000; // 10 ms
@@ -238,16 +250,21 @@ void engine::process()
 
     update_seq_pattern();
 
+    int32_t trig[4];
     for (int i = 0; i < 4; i++)
     {
-        int32_t trig = 0;
+        trig[i] = 0;
         if (_gate[i] > 0)
         {
             --_gate[i];
-            trig = 5 * PITCH_PER_OCTAVE; // 5V
+            trig[i] = 5 * PITCH_PER_OCTAVE; // 5V
         }
-        std::fill_n(_out[i], FRAME_BUFFER_SIZE, trig);
+        std::fill_n(_out[i], FRAME_BUFFER_SIZE, trig[i]);
     }
+
+    // a hit sets both gates to TRIG_FRAMES in the same frame, so T1 AND T2 is a full 10 ms trigger too
+    std::fill_n(_out_or, FRAME_BUFFER_SIZE, std::max(trig[0], trig[1]));
+    std::fill_n(_out_and, FRAME_BUFFER_SIZE, std::min(trig[0], trig[1]));
 }
 
 void engine::draw()

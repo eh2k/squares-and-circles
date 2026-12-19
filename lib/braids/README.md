@@ -1,12 +1,14 @@
 # Synthesis Models
 
+The shapes of [SYNTH/Braids](../../app/SYNTH/braids/README.md), by the names its display shows (Shape knob).
+
 ## Classic Analog Waveforms
 
 | #  | Model       | Description                   | Timbre             | Color               |
 |----|-------------|-------------------------------|--------------------|---------------------|
 | 0  | `CSAW`      | CS-80 imperfect saw           | Notch width        | Notch polarity      |
-| 1  | `/\/\|-_-_` | Variable waveshape            | Waveshape          | Distortion/filter   |
-| 2  | `/\|/\|-_-_`| Classic saw-tooth/square      | Pulse width        | Saw to square       |
+| 1  | `/\-_`      | Variable waveshape            | Waveshape          | Distortion/filter   |
+| 2  | `//-_`      | Classic saw-tooth/square      | Pulse width        | Saw to square       |
 | 3  | `FOLD`      | Sine/triangle into wavefolder | Wavefolder amount  | Sine to triangle    |
 
 ---
@@ -15,18 +17,18 @@
 
 | #  | Model       | Description                          | Timbre                   | Color                   |
 |----|-------------|--------------------------------------|--------------------------|-------------------------|
-| 4  | `_\|_\|_\|_`| 2 detuned harmonic combs             | Smoothness               | Detune                  |
-| 5  | `SUB-_`     |                                      |                          |                         |
-| 6  | `SUB/_`     |                                      |                          |                         |
-| 7  | `SYN-_`     | 2 VCOs with hardsync                 | VCO frequency ratio      | VCO balance             |
-| 8  | `SYN/\|`    | 2 VCOs with hardsync                 | VCO frequency ratio      | VCO balance             |
-| 9  | `/\|/\| x3` | Triple saw waves                    | Osc. 2 detune            | Osc. 3 detune           |
-| 10 | `-_ x3`     | Triple square waves                 | Osc. 2 detune            | Osc. 3 detune           |
-| 11 | `/\ x3`     | Triple triangle waves               | Osc. 2 detune            | Osc. 3 detune           |
-| 12 | `SI x3`     | Triple sine waves                   | Osc. 2 detune            | Osc. 3 detune           |
+| 4  | `UUUU`      | 2 detuned harmonic combs             | Smoothness               | Detune                  |
+| 5  | `SUB-`      | Square with sub-oscillator           | Pulse width              | Sub level: 0 in the middle, -2 oct. to the left, -1 oct. to the right |
+| 6  | `SUB/`      | Saw with sub-oscillator              | Waveshape                | Sub level: 0 in the middle, -2 oct. to the left, -1 oct. to the right |
+| 7  | `SYN-`      | 2 square VCOs with hardsync          | VCO frequency ratio      | VCO balance             |
+| 8  | `SYN/`      | 2 saw VCOs with hardsync             | VCO frequency ratio      | VCO balance             |
+| 9  | `//x3`      | Triple saw waves                    | Osc. 2 detune            | Osc. 3 detune           |
+| 10 | `-_x3`      | Triple square waves                 | Osc. 2 detune            | Osc. 3 detune           |
+| 11 | `/\x3`      | Triple triangle waves               | Osc. 2 detune            | Osc. 3 detune           |
+| 12 | `SIx3`      | Triple sine waves                   | Osc. 2 detune            | Osc. 3 detune           |
 | 13 | `RING`      | 3 ring-modulated sine waves          | 2/1 frequency ratio      | 3/1 frequency ratio     |
-| 14 | `/\|/\|/\|/\|` | Swarm of 7 sawtooth waves         | Detune                   | High-pass filter        |
-| 15 | `/\|/\|_\|_\|` | Comb filtered sawtooth           | Delay time               | Neg./pos. feedback      |
+| 14 | `////`      | Swarm of 7 sawtooth waves            | Detune                   | High-pass filter        |
+| 15 | `//UU`      | Comb filtered sawtooth               | Delay time               | Neg./pos. feedback      |
 | 16 | `TOY*`      | Low-fi circuitbent sounds            | Sample reduction         | Bit toggling            |
 | 17 | `ZLPF`      | Direct synthesis of LP waveform      | Cutoff frequency         | Waveshape               |
 | 18 | `ZPKF`      | Direct synthesis of Peaking waveform | Cutoff frequency         | Waveshape               |
@@ -116,15 +118,18 @@
 
 ## Braids Renaissance Chords (https://burns.ca/eurorack.html)
 
+Color selects the chord; which chords depends on the QUANTIZER of the I/O page, see
+[app/SYNTH/braids/README.md](../../app/SYNTH/braids/README.md#chords-and-stacks).
+
 | #  | Model       | Description                 | Timbre                | Color               |
 |----|-------------|-----------------------------|-----------------------|---------------------|
-| 48 | `//CH`      |                             |                       |                     |
-| 49 | `-_CH`      |                             |                       |                     |
-| 50 | `/\\CH`     |                             |                       |                     |
-| 51 | `SICH`      |                             |                       |                     |
-| 52 | `WTCH`      |                             |                       |                     |
-| 53 | `//x6`      |                             |                       |                     |
-| 54 | `-_x6`      |                             |                       |                     |
-| 55 | `/\\x6`     |                             |                       |                     |
-| 56 | `SIx6`      |                             |                       |                     |
-| 57 | `WTx6`      |                             |                       |                     |
+| 48 | `//CH`      | Saw chord                   | Second set of detuned saws | Chord          |
+| 49 | `-_CH`      | Square chord                | Pulse width           | Chord               |
+| 50 | `/\CH`      | Triangle chord              | Wavefolder            | Chord               |
+| 51 | `SICH`      | Sine chord                  | Wavefolder            | Chord               |
+| 52 | `WTCH`      | Wavetable chord             | Wave position         | Chord               |
+| 53 | `//x6`      | Saw stack                   | Second set of detuned saws | Chord / intervals |
+| 54 | `-_x6`      | Square stack                | Pulse width           | Chord / intervals   |
+| 55 | `/\x6`      | Triangle stack              | Wavefolder            | Chord / intervals   |
+| 56 | `SIx6`      | Sine stack                  | Wavefolder            | Chord / intervals   |
+| 57 | `WTx6`      | Wavetable stack             | Wave position         | Chord / intervals   |

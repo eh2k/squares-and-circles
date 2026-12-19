@@ -374,7 +374,8 @@ for (size_t i = 0; i < LEN_OF(_names); i++)
 
 - Param values, modulations and the multi-trig mapping/level/pan are saved with the patch automatically.
 - For extra state, call `engine::setPatchStateEx(&state, sizeof(state))` in `setup()`. The raw bytes of a static object
-  are saved and restored with the patch (`SEQ/TuringMachine.cpp` its RNG state).
+  are saved and restored with the patch (`SEQ/TuringMachine.cpp` its RNG state). At most 255 bytes (the patch has a
+  length byte for it): more is refused with a message on the display, the patch then has no state of the app.
 
 ## Memory, flash data, files, samples
 
@@ -435,6 +436,9 @@ MCPU=cortex-m4 bash app/build.sh --rebuild   # -mcpu for mkmodule (default corte
 - Compile flags: always `-fsingle-precision-constant -DNDEBUG -pedantic -fno-exceptions -I. -I./lib/`, plus by default
   `-mfloat-abi=hard -mfpu=fpv5-d16 -ffast-math`. The working directory is the repo root, so include as
   `"../../squares-and-circles-api.h"`, `"lib/stmlib/..."` or `"stmlib/..."`.
+- **The build fails on a stack frame over 4 KB** (`SUB SP, SP, #imm` in the code, the scan in `build.sh`): the
+  DSM has 18 KB of stack for the firmware and the app together and refuses such an app ("STACK TOO LARGE"). Put large buffers in static storage or allocate them in `setup()`, not as locals.
+  The apps here stay under 2.2 KB; a build of 2024 of SYNTH/Open303 took 8 and 12 KB and crashed a DSM.
 - **The build fails if the log mentions `__aeabi_*`.** Those are ARM runtime helpers the loader cannot provide: 64-bit
   integer division, `double` math, and float math under `-mfloat-abi=soft`. Stick to `float` and 32-bit ints.
 - **The menu name** is `CATEGORY/FileName`, or what `ENGINE_NAME` says, after the `#include` of the API, at the
@@ -554,6 +558,7 @@ MCPU=cortex-m4 bash app/build.sh --rebuild   # -mcpu for mkmodule (default corte
 - [ ] Only the inputs you need are referenced (`trig`, `cv`, `inputBuffer`, `engine_sync`); they define the I/O page.
 - [ ] Param names and labels live in static storage; `V_OCT` is param 0 if the engine has pitch.
 - [ ] No `double`, no 64-bit division, no non-whitelisted libc calls; the build log has no `__aeabi_`.
+- [ ] No local array of kilobytes: a stack frame over 4 KB fails the build.
 - [ ] Missing flash blobs or files are handled and shown (in `draw()`, or with `gfx::message()` from `setup()`).
 - [ ] Gfx calls happen only in `draw()` and `screensaver()`; the screensaver clears the screen first.
 - [ ] `ENGINE_NAME` is ≤ 19 characters (a version `#v2` counts); the README engine list is updated.

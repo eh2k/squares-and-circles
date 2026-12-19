@@ -3,7 +3,7 @@
 <img align="right" src="EuclidRythm.png" width=256px />
 
 Four Euclidean rhythms in time with the clock on two pages (T1 and T2 on page 1, T3 and T4 on page 2), each spreading
-its hits as evenly as possible over its steps. Different lengths give polyrhythms.
+its hits as evenly as possible over its steps, plus T1 OR T2 and T1 AND T2. Different lengths give polyrhythms.
 
 ```
 #LEN 8,  #HIT 3            x..x..x.
@@ -41,6 +41,12 @@ rhythms at once, smaller: T1 and T3 in the top row, T2 and T4 in the bottom row.
 | TRIG2-OUT | hits of T2 |
 | TRIG3-OUT | hits of T3 |
 | TRIG4-OUT | hits of T4 |
+| TRIG12-OR-OUT | hits of T1 or T2 |
+| TRIG12-AND-OUT | T1 and T2 on the same step |
+
+Before the release of 2026-12-08 the outputs 3 and 4 were T1 OR T2 and T1 AND T2 (TRIGS-OR, TRIGS-AND): a patch of
+an older release plays TRIG3 and TRIG4 there, route TRIG12-OR and TRIG12-AND on the I/O page again. As virtual
+signals the outputs are `$<track>A` ... `F` in the order of the table.
 
 ## How it works
 
@@ -52,7 +58,7 @@ on Euclidean rhythms). Integer math only, so it would also run on a Teensy 3.2.
 - The step position is 8 bit, so all four rhythms restart every 256 steps. With a length that doesn't divide 256 one
   step plays out of turn there (#LEN 3, #HIT 1 hits on step 255 and again on 256).
 
-Code 4.8 KB, RAM 616 bytes.
+Code 5.1 KB, RAM 692 bytes.
 
 ## License and credits
 

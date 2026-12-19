@@ -510,6 +510,7 @@ namespace engine
         addParam_f32(name, value, min, max);
     }
 
+    // the app's own state in the patch (in setup(): the bytes of a static object), at most 255 bytes
     EXTERN_C void setPatchStateEx(void *ptr, size_t size);
 
     inline void setMode(uint32_t mode) // 1: compact_mode, 2: sample_view

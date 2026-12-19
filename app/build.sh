@@ -198,7 +198,39 @@ arm-none-eabi-objdump -Dztr --source $X.elf | arm-none-eabi-c++filt -t > $X.elf.
 #arm-none-eabi-nm -l -t d -S -C --size-sort --synthetic --special-syms --with-symbol-versions --reverse-sort ./$X.elf > $X.log
 python -m elf_size_analyze -t arm-none-eabi- $(realpath $X.elf --relative-base=.) -F -R --no-color >> $X.log
 
-grep "__aeabi_" $X.log && exit 1
+# a check that stops the build: the .bin out (it has the .cpp's mtime from above, the next run skipped the app and
+# dump.py put the refused .bin into index.json)
+grep "__aeabi_" $X.log && { rm -f $X.bin; exit 1; }
+
+# no stack frame over 4 KB (machine/src/app_stack.h, the same scan of the code: SUB SP, SP, #imm in its Thumb-2 T2 and
+# T3 encodings): a DSM refuses such an app ("STACK TOO LARGE"), its 18 KB of stack would overflow past the guard
+python - "$X.bin" <<'PY' || { rm -f $X.bin; exit 1; }
+import struct, sys
+MAX = 4096  # APP_STACK_FRAME_MAX
+b = open(sys.argv[1], "rb").read()
+def expand(imm12):  # ThumbExpandImm
+    imm8 = imm12 & 0xFF
+    if imm12 >> 10 == 0:
+        return [imm8, imm8 << 16 | imm8, imm8 << 24 | imm8 << 8, imm8 * 0x01010101][(imm12 >> 8) & 3]
+    v, rot = 0x80 | imm12 & 0x7F, imm12 >> 7
+    return (v >> rot | v << (32 - rot)) & 0xFFFFFFFF
+largest = 0
+for at in range(0, len(b) - 3, 2):
+    hw1, hw2 = struct.unpack_from("<HH", b, at)
+    if hw2 & 0x8F00 != 0x0D00:
+        continue
+    imm12 = (hw1 & 0x400) << 1 | (hw2 & 0x7000) >> 4 | hw2 & 0xFF
+    frame = expand(imm12) if hw1 & 0xFBEF == 0xF1AD else imm12 if hw1 & 0xFBFF == 0xF2AD else 0
+    # gcc splits a frame no immediate encodes: SUB.W SP, #4096 and then a T1 SUB SP, #imm7*4 (4100 bytes: 4096 + 4)
+    if frame and at + 6 <= len(b):
+        (hw3,) = struct.unpack_from("<H", b, at + 4)
+        if hw3 & 0xFF80 == 0xB080:
+            frame += (hw3 & 0x7F) * 4
+    largest = max(largest, frame)
+if largest > MAX:
+    sys.exit(f"{sys.argv[1]}: a stack frame of {largest} bytes, more than {MAX}: a DSM refuses the app (static or "
+             "heap buffers instead of large locals)")
+PY
 
 
 #xxd -i $X.bin > ./$X.bin.h
