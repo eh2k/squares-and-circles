@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+== 2026-12-22
+   * Bugfix:
+     * O_C T4.0: SAVE crashed the module now and then (UNALIGNED fault), depending on the patch's size and the
+       patches saved before in its slot; the patches stored were kept, the changes not saved were lost
+     * O_C T4.0: the audio stopped for a moment when the computer did not take the module's USB replies (e.g. a web app
+       tab that hangs); a file transfer the computer no longer reads now ends after 1 s
+     * O_C T4.0: coming from Phazerville, its calibration was not taken over when the module's own one held only
+       default values (#147)
+   * Enhancements:
+     * O_C T4.0: 32 KB more RAM for apps (77 -> 109 KB DTCM heap) by moving UI pages, engine loading and crash display
+       code out of ITCM into flash
+     * FX/Rev-Dattorro, Reverb-HP-LP, Gated-Reverb, ReverbSC, Delay: less CPU load, the sound unchanged; on the DSM0
+       27 -> 7.5 %, 18 -> 10 %, 22 -> 16 %, 15 -> 11 % and 5.6 -> 3.4 % of a frame, on the O_C T4.0 less too (but
+       Rev-Dattorro). Rev-Dattorro: 50 KB less RAM; DSM0: ReverbSC disturbs the CV inputs less (half the noise it added)
+     * DRUMS/VA909-Toms, FX/JU60_chorus: their tables once for all tracks that play them (less RAM with several); the
+       new versions of the apps need this firmware. GND/FFT: 6 KB less RAM per track
+     * App API: machine::sharedMemory(), a table computed at runtime kept once for all tracks of an app (the app then
+       needs this firmware); an -O... in an app's build_flags replaces the default -O3
+     * SYNTH/VA-303: Character TB-303j (as TB-303h, the accent held to the step's end, fitted to another TB-303); about
+       a quarter less CPU load
+     * SEQ/303-Patterns: own patterns, edited in the web app (Extras, [303 Patterns]; MIDI import/export) (#163)
+     * Web app: [Save all] saves all stored patches as a .zip; the pages and the emulator load faster, the layout on
+       phones is more compact
+     * Emulator: [Breaks] opens DRUMS/Breaks with its loops listed below, a click plays one, also without a module;
+       a start/stop button for the clock
+
 == 2026-12-19
    * Bugfix:
      * Patches: LOAD showed another track than the one saved; a patch with an app the module lacks loaded the tracks

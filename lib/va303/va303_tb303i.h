@@ -66,6 +66,7 @@ namespace va303
         0,             // accHp: Hz, the coupling of the accent into the amp (0: none)
         0.368149,      // accC36: ms, the accent into the amp through R119 47k into C36 0.033 uF, out by R120 (0: none)
         154.77,        // accVcaTau: ms, the fall of the accent's drive into the amp, measured slower than the MEG (0: the MEG's)
+        0,             // accHold: ms, the longest an accent goes on after its gate, as long as the gate was: the 303 holds it to the step's end (0: it ends with the gate)
         2.26572,       // vegAttack: ms, the amp's attack
         1497.86,       // vegTau: ms, the VEG's fall while the gate is held (C42 1 uF, R123 1.5 M)
         -0.0440695,    // vegTarget: what it falls towards: the VCA's current ends before the capacitor is full
@@ -77,5 +78,5 @@ namespace va303
         22,            // slideTau: ms, the slide's RC (100k into 0.22 uF)
     };
     // the aggregate is positional: a field added to VA303_PARAMS needs this file written again
-    static_assert(numParams == 59, "regenerate with lib/va303/fit/gen_params.py");
+    static_assert(numParams == 60, "regenerate with lib/va303/fit/gen_params.py");
 }

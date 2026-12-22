@@ -34,13 +34,19 @@ struct BBD_Filter_Coef {
     static constexpr unsigned max_M = 8;
     unsigned M;
     unsigned N;
-    std::unique_ptr<cdouble[]> G;/*[M*N]*/
+    cdouble *G = nullptr;/*[M*N]: G_own's, or the caller's (compute_filter())*/
+    std::unique_ptr<cdouble[]> G_own;
     std::unique_ptr<cdouble[]> P;/*[M]*/
     cdouble::value_type H;
 };
 
 namespace BBD {
-BBD_Filter_Coef compute_filter(float fs, unsigned steps, const BBD_Filter_Spec &spec);
+/* [eh2k] G_MEM: the M*N coefficients in the caller's memory (filter_order(spec) * steps), not new'd: one copy for
+   several instances of the code (an app on several tracks); G_FILLED: they are there already, only P and H made */
+BBD_Filter_Coef compute_filter(float fs, unsigned steps, const BBD_Filter_Spec &spec, cdouble *G_mem = nullptr,
+                               bool G_filled = false);
+/* the reduced order M of compute_filter(): the real poles and one of each conjugate pair */
+unsigned filter_order(const BBD_Filter_Spec &spec);
 } // namespace BBD
 
 /*

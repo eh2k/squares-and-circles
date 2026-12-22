@@ -40,7 +40,7 @@ There is no clock input of its own; it uses the module tempo from CLOCK-Source o
 Color filters only the input on its way into the lines (6 dB/oct), the repeats aren't filtered again. Small time
 changes glide over about 50 ms and bend the pitch of the echoes; changes over 0.1 s jump.
 
-Two 1 s lines stored as 16 bit ([stmlib DelayLine](../../../lib/stmlib/dsp/delay_line.h)). Code 3.3 KB, RAM 192 KB.
+Two 1 s lines stored as 16 bit, interleaved in one ring. Code 3.1 KB, RAM 192 KB.
 
 ## License and credits
 

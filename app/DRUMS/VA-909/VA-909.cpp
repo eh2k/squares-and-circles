@@ -34,6 +34,7 @@
 
 #include "../../squares-and-circles-api.h"
 #include <new>
+#include <type_traits>
 #include "va909/bd.h"
 #include "va909/va909_bd_fit.h"
 #include "va909/sd.h"
@@ -240,6 +241,14 @@ static T *make()
 
 static bool has(int inst) { return _local[inst] >= 0; }
 
+// sharedMemory()'s init of the toms' tables: constructed in the block (its members' initialisers) and filled from
+// _ltP (setup() sets it before); trivially destructible, the firmware frees the block without a destructor
+static void fill_tom_tables(void *mem, size_t)
+{
+    (new (mem) va909::TomTables())->fill(_ltP);
+}
+static_assert(std::is_trivially_destructible<va909::TomTables>::value, "TomTables: freed without its destructor");
+
 // The layout of the released drums (DRUMS/808ish-BD, DRUMS/909ish-BD, ...: Pitch | Punch, Tone | Decay; a row per
 // instrument in DRUMS/TR909-HiHat): the pitch at the top left, the decay at the bottom right, the punch or snappy above
 // it (the right encoder turns the character and the decay); Accent / Level at the bottom of the left column
@@ -435,12 +444,15 @@ void engine::setup()
     {
         _ltB.vr12 *= TOM_LEVEL, _mtB.vr12 *= TOM_LEVEL, _htB.vr12 *= TOM_LEVEL;
         _ltP = _ltB, _mtP = _mtB, _htP = _htB;
-        _tomTables = make<va909::TomTables>();
+        // the toms' tables, the same on every track (from _ltP, which no knob changes): one copy for all tracks with
+        // the toms (machine::sharedMemory()), made by the first; where the firmware has no block, a copy of its own
+        _tomTables = (va909::TomTables *)machine::sharedMemory("va909_toms/1", sizeof(va909::TomTables), fill_tom_tables);
+        if (_tomTables == nullptr && (_tomTables = make<va909::TomTables>()) != nullptr)
+            _tomTables->fill(_ltP);
         _tomNoise = make<va909::TomNoise>();
         _lt = make<va909::Tom>(), _mt = make<va909::Tom>(), _ht = make<va909::Tom>();
         if (_tomTables && _tomNoise && _lt && _mt && _ht)
         {
-            _tomTables->fill(_ltP);
             _lt->init(SAMPLE_RATE, &_ltP, _tomTables);
             _mt->init(SAMPLE_RATE, &_mtP, _tomTables);
             _ht->init(SAMPLE_RATE, &_htP, _tomTables);

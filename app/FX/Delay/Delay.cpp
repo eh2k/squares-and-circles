@@ -26,9 +26,11 @@
 #include "../../squares-and-circles-api.h"
 
 ENGINE_INSERT_FX(); // offered as INSERT-FX of a track (the I/O page)
+#include "stmlib/dsp/dsp.h"
 #include "stmlib/dsp/filter.h"
-#include "stmlib/dsp/delay_line.h"
+#include <algorithm>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define clamp(value, min, max)             \
     (value > max ? max : value < min ? min \
@@ -43,34 +45,46 @@ float pan = 0.5f;
 
 constexpr static int delay_len = 48000; // 1s
 
-stmlib::DelayLine<uint16_t, delay_len> delay_mem0;
-stmlib::DelayLine<uint16_t, delay_len> delay_mem1;
-stmlib::OnePole filterLP0;
-stmlib::OnePole filterLP1;
-stmlib::OnePole filterHP0;
-stmlib::OnePole filterHP1;
-
-inline const float DelayRead(stmlib::DelayLine<uint16_t, delay_len> *line_, float delay)
+// both lines in one ring, written downwards: DELAY samples ago is at write_pos + DELAY. Allocated: the rest of the state
+// stays in the fast RAM (the DSM has the 192 KB in its SDRAM)
+struct Echo
 {
-    return static_cast<float>(static_cast<int16_t>(line_->Read(delay))) / 32768.0f;
-}
+    int16_t l, r;
+};
+static Echo *line = nullptr;
+static int write_pos = 0;
 
-inline void DelayWrite(stmlib::DelayLine<uint16_t, delay_len> *line_, const float sample)
+// stmlib::OnePole, which can not be copied, with its state apart: L and R share the coefficients
+struct Filter
 {
-    line_->Write(static_cast<uint16_t>(
-        stmlib::Clip16(static_cast<int32_t>(sample * 32768.0f))));
+    float g, gi;
+
+    void set_f(float f)
+    {
+        g = stmlib::OnePole::tan<stmlib::FREQUENCY_DIRTY>(f);
+        gi = 1.0f / (1.0f + g);
+    }
+
+    inline float lowpass(float in, float &state) const
+    {
+        const float lp = (g * in + state) * gi;
+        state = g * (in - lp) + lp;
+        return lp;
+    }
+};
+static Filter filterLP, filterHP;
+static float lp_state[2], hp_state[2];
+
+static inline int16_t to_line(const float sample)
+{
+    return stmlib::Clip16(static_cast<int32_t>(sample * 32768.0f));
 }
 
 char time_info[64] = "Time";
 
 void engine::setup()
 {
-    delay_mem0.Init();
-    delay_mem1.Init();
-    filterLP0.Init();
-    filterLP1.Init();
-    filterHP0.Init();
-    filterHP1.Init();
+    line = (Echo *)calloc(delay_len, sizeof(Echo));
 
     engine::addParam("D/W", &raw);
     engine::addParam(time_info, &time_steps, 1, 128);
@@ -103,14 +117,17 @@ void sync_params()
     calc_t_step32();
     time = time_steps * t_32;
 
+    static float color_set = -1.f;
+    if (color == color_set)
+        return;
+    color_set = color;
+
     float colorFreq = powf(100.f, 2.f * color - 1.f);
     float lowpassFreq = clamp(20000.f * colorFreq, 20.f, 20000.f) / SAMPLE_RATE;
     float highpassFreq = clamp(20.f * colorFreq, 20.f, 20000.f) / SAMPLE_RATE;
 
-    filterLP0.set_f<stmlib::FREQUENCY_DIRTY>(lowpassFreq);
-    filterLP1.set_f<stmlib::FREQUENCY_DIRTY>(lowpassFreq);
-    filterHP0.set_f<stmlib::FREQUENCY_DIRTY>(highpassFreq);
-    filterHP1.set_f<stmlib::FREQUENCY_DIRTY>(highpassFreq);
+    filterLP.set_f(lowpassFreq);
+    filterHP.set_f(highpassFreq);
 }
 
 void engine::process()
@@ -132,28 +149,56 @@ void engine::process()
     auto outputL = engine::outputBuffer<0>();
     auto outputR = engine::outputBuffer<1>();
 
-    for (int i = 0; i < FRAME_BUFFER_SIZE; i++)
+    if (line == nullptr) // no RAM: dry
     {
-        float readL = DelayRead(&delay_mem0, (int)delay);
-        float readR = DelayRead(&delay_mem1, (int)delay);
-
-        auto inL = inputL[i];
-        auto inR = inputR[i];
-
-        inL = filterLP0.Process<stmlib::FILTER_MODE_LOW_PASS>(inL);
-        inL = filterHP0.Process<stmlib::FILTER_MODE_HIGH_PASS>(inL);
-        inR = filterLP1.Process<stmlib::FILTER_MODE_LOW_PASS>(inR);
-        inR = filterHP1.Process<stmlib::FILTER_MODE_HIGH_PASS>(inR);
-
-        DelayWrite(&delay_mem0, (readR + inL * (0 + pan) * 2) * level);
-        DelayWrite(&delay_mem1, (readL + inR * (1 - pan) * 2) * level);
-
-        outputL[i] = readL + inputL[i];
-        outputR[i] = readR + inputR[i];
-
-        outputL[i] = raw * outputL[i] + (1 - raw) * inputL[i];
-        outputR[i] = raw * outputR[i] + (1 - raw) * inputR[i];
+        memcpy(outputL, inputL, FRAME_BUFFER_SIZE * sizeof(float));
+        memcpy(outputR, inputR, FRAME_BUFFER_SIZE * sizeof(float));
+        return;
     }
+
+    // on copies: the compiler has to load and store globals around every write to the line or the outputs
+    const Filter lp = filterLP, hp = filterHP;
+    float lpL = lp_state[0], lpR = lp_state[1], hpL = hp_state[0], hpR = hp_state[1];
+    const float wet = raw, feedback = level, gainL = 0 + pan, gainR = 1 - pan;
+    const int offset = (int)delay;
+
+    for (int i = 0; i < FRAME_BUFFER_SIZE;)
+    {
+        // up to the end of the frame or of the ring, for the writes and the reads
+        int read_pos = write_pos + offset;
+        if (read_pos >= delay_len)
+            read_pos -= delay_len;
+        const int end = i + std::min(FRAME_BUFFER_SIZE - i, std::min(write_pos, read_pos) + 1);
+        const Echo *rd = &line[read_pos];
+        Echo *wr = &line[write_pos];
+        write_pos -= end - i;
+        if (write_pos < 0)
+            write_pos += delay_len;
+
+        for (; i < end; i++)
+        {
+            const Echo echo = *rd--;
+            const float readL = echo.l / 32768.0f;
+            const float readR = echo.r / 32768.0f;
+            const float dryL = inputL[i];
+            const float dryR = inputR[i];
+
+            float inL = lp.lowpass(dryL, lpL);
+            inL -= hp.lowpass(inL, hpL);
+            float inR = lp.lowpass(dryR, lpR);
+            inR -= hp.lowpass(inR, hpR);
+
+            *wr-- = {to_line((readR + inL * gainL * 2) * feedback), to_line((readL + inR * gainR * 2) * feedback)};
+
+            outputL[i] = wet * (readL + dryL) + (1 - wet) * dryL;
+            outputR[i] = wet * (readR + dryR) + (1 - wet) * dryR;
+        }
+    }
+
+    lp_state[0] = lpL;
+    lp_state[1] = lpR;
+    hp_state[0] = hpL;
+    hp_state[1] = hpR;
 }
 
 void engine::draw()

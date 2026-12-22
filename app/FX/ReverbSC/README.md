@@ -28,7 +28,9 @@ With high Feedback and a steady input the tail builds up a lot of level. The out
 soft knee (linear up to 0.8, then tanh toward 1) so it doesn't hard clip. The knee also affects the dry signal, so
 loud input changes slightly even at D/W 0. LpFreq 0 freezes the lowpass: nothing new gets into the tail.
 
-Code 3.2 KB, RAM 108 KB.
+Computed a frame at a time, line by line, instead of sample by sample ([ReverbSC.cpp](ReverbSC.cpp)).
+
+Code 3.7 KB, RAM 108 KB.
 
 ## License and credits
 

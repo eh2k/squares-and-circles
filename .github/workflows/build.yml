@@ -13,7 +13,6 @@ jobs:
       uses: actions/setup-python@v2
     - name: build
       run: |
-        git submodule update --init 
         bash -e ./app/build.sh --rebuild
     - name: deploy
       run: |

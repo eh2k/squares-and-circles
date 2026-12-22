@@ -246,7 +246,7 @@ The small symbol in front of an input's value shows what arrives there: a dot th
    * `-`
    * `T1`, `T2`, `T3`, `T4`, `C1`, `C2`, `C3`, `C4`
    * `$1A`..`$4H`
-   * `$1MIDI`..`$4MIDI`: the MIDI out of that track (e.g. [MIDI/GM-Drums](app/MIDI/GM-Drums/README.md), whatever
+   * `$1MIDI`..`$4MIDI`: the MIDI out of that track (e.g. MIDI/GM-Drums, whatever
      its MIDI-OUT and channel), in addition to the MIDI channel of the settings page
      - the notes trigger the engine like a trigger input: trigger, gate, accent (velocity > 100; not for a sequencer
        engine, whose accent input is the reset), and a modulation with TRIG `!` fires on each note
@@ -285,7 +285,7 @@ The small symbol in front of an input's value shows what arrives there: a dot th
    * V/OCT: -3V..6V for frequency-control (default)
    * `$1MIDI`..`$4MIDI` for engines without TRIG-INPUT (e.g. [CV/V_OCT](app/CV/V_OCT/README.md), the SEQ engines):
      the pitch from the notes of that track, as TRIG-INPUT `$nMIDI` above (the CV input is left out, MIDI note 60 =
-     0 V): a sequencer on [MIDI/Chords](app/MIDI/Chords/README.md) is transposed by the chord's root (Chords sends
+     0 V): a sequencer on MIDI/Chords is transposed by the chord's root (Chords sends
      it last, a single receiver keeps it). A sequencer takes no accent from the notes (no reset by an accented
      chord), RESET-TRIG restarts it. With TRIG-INPUT `$nMIDI` the row shows the same and does not turn
  * **QUANTIZER**: [OFF, Semitones, Ionian, Dorian, ...](lib/braids/quantizer_scales.h)
@@ -359,7 +359,7 @@ The small symbol in front of an input's value shows what arrives there: a dot th
  * **LEVEL**: Output volume level
    - can result in distortion
  * CV-Engines have a `<name>-OUT` row for each CV output instead (`-`, `A`..`D`)
- * Engines that send MIDI (e.g. [MIDI/GM-Drums](app/MIDI/GM-Drums/README.md)) have a **MIDI-OUT** row, like a CV output:
+ * Engines that send MIDI (e.g. MIDI/GM-Drums) have a **MIDI-OUT** row, like a CV output:
    port and channel in one value
    * `-` (off), `USB-CH01` .. `USB-CH16` (the USB MIDI to the computer, the default port); on the O_C T4.1 also
      `MIDI-CH01` .. (the MIDI jack) and `HOST-CH01` .. (the USB host port)

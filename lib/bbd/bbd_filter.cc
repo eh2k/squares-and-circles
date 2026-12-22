@@ -39,14 +39,9 @@ static inline cdouble c_pow(const c_log &z, cdouble::value_type d)
     return std::polar(expf(d * z.lr), d * z.arg);
 }
 
-BBD_Filter_Coef BBD::compute_filter(float fs, unsigned steps, const BBD_Filter_Spec &spec)
+// [eh2k] keep real poles and one pole of each conjugate pair (weight 2: Re(g*x) + Re(conj(g)*conj(x))); M of them
+static unsigned reduce(const BBD_Filter_Spec &spec, unsigned *keep, cdouble::value_type *weight)
 {
-    BBD_Filter_Coef coef;
-    cdouble::value_type ts = 1.0 / fs;
-
-    // [eh2k] keep real poles and one pole of each conjugate pair (weight 2: Re(g*x) + Re(conj(g)*conj(x)))
-    unsigned keep[BBD_Filter_Coef::max_M];
-    cdouble::value_type weight[BBD_Filter_Coef::max_M];
     unsigned M = 0;
     for (unsigned m = 0; m < spec.M && M < BBD_Filter_Coef::max_M; ++m) {
         const cdouble p = spec.P[m], r = spec.R[m];
@@ -59,10 +54,34 @@ BBD_Filter_Coef BBD::compute_filter(float fs, unsigned steps, const BBD_Filter_S
         keep[M] = m;
         weight[M++] = partner_later ? 2 : 1;
     }
+    return M;
+}
+
+unsigned BBD::filter_order(const BBD_Filter_Spec &spec)
+{
+    unsigned keep[BBD_Filter_Coef::max_M];
+    cdouble::value_type weight[BBD_Filter_Coef::max_M];
+    return reduce(spec, keep, weight);
+}
+
+BBD_Filter_Coef BBD::compute_filter(float fs, unsigned steps, const BBD_Filter_Spec &spec, cdouble *G_mem,
+                                    bool G_filled)
+{
+    BBD_Filter_Coef coef;
+    cdouble::value_type ts = 1.0 / fs;
+
+    unsigned keep[BBD_Filter_Coef::max_M];
+    cdouble::value_type weight[BBD_Filter_Coef::max_M];
+    const unsigned M = reduce(spec, keep, weight);
 
     coef.M = M;
     coef.N = steps;
-    coef.G.reset(new cdouble[M * steps]);
+    if (G_mem == nullptr) {
+        coef.G_own.reset(new cdouble[M * steps]);
+        G_mem = coef.G_own.get();
+        G_filled = false;
+    }
+    coef.G = G_mem;
     coef.P.reset(new cdouble[M]);
 
     cdouble *pm = coef.P.get();
@@ -72,7 +91,7 @@ BBD_Filter_Coef BBD::compute_filter(float fs, unsigned steps, const BBD_Filter_S
         lm[m] = c_logof(pm[m]);
     }
 
-    for (unsigned step = 0; step < steps; ++step)  {
+    for (unsigned step = 0; step < steps && !G_filled; ++step)  {
         auto d = (cdouble::value_type)step / (steps - 1);
         cdouble *gm = &coef.G[step * M];
         switch (spec.kind) {

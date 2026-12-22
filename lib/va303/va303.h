@@ -29,6 +29,10 @@
 // The core runs VA303_OS times oversampled (2x in the engine) and is decimated with a halfband; VA303_ITER > 0 makes
 // the conductances converge by iteration (the reference model, 8x and double), 0 takes them from the sample before
 // (semi-implicit, the engine). VA303_REAL is float (the engine) or double (the reference).
+//
+// renderBlock() is the engine's loop, core() and ladder() with VA303_ITER 0 written out for the Cortex-M7: the state in
+// locals, two divisions a core sample; VA303_BLOCK 0 plays core() and ladder() instead (the reference does), to
+// compare: the same to the float's rounding.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -42,6 +46,9 @@
 #endif
 #ifndef VA303_ITER
 #define VA303_ITER 0
+#endif
+#ifndef VA303_BLOCK
+#define VA303_BLOCK (VA303_ITER == 0)
 #endif
 
 namespace va303
@@ -104,6 +111,7 @@ namespace va303
     X(accHp, 0.0, "Hz, the coupling of the accent into the amp (0: none)")                                             \
     X(accC36, 0.0, "ms, the accent into the amp through R119 47k into C36 0.033 uF, out by R120 (0: none)")       \
     X(accVcaTau, 0.0, "ms, the fall of the accent's drive into the amp, measured slower than the MEG (0: the MEG's)")   \
+    X(accHold, 0.0, "ms, the longest an accent goes on after its gate, as long as the gate was: the 303 holds it to the step's end (0: it ends with the gate)") \
     /* the amp */                                                                                                      \
     X(vegAttack, 3.0, "ms, the amp's attack")                                                                          \
     X(vegTau, 1500.0, "ms, the VEG's fall while the gate is held (C42 1 uF, R123 1.5 M)")                              \
@@ -237,6 +245,7 @@ namespace va303
             fifoPos = 0;
             delayBlocks = 0;
             settleBlocks = settleLeft = 0;
+            accHoldLeft = gateLen = 0;
             wave = 0;
             knob.c = knob.q = knob.m = knob.d = knob.a = (real)0.5;
             knobsChanged = true;
@@ -253,7 +262,7 @@ namespace va303
                 pending = nullptr;
             if (params == p || params == pending)
                 return;
-            if (!st.gateOn && st.gateLevel <= 0 && st.holdLeft <= 0)
+            if (!st.gateOn && st.gateLevel <= 0 && st.holdLeft <= 0 && accHoldLeft <= 0)
                 applyParams(params);
             else
                 pending = params;
@@ -366,6 +375,12 @@ namespace va303
             if (r.trig ? !r.tie : !r.gate) // the gate's end, or an untied trigger: the note before ends first
                 noteOff();
             if (r.trig)
+                gateLen = 0;
+            else if (st.gateOn)
+                gateLen += gateLen < accHoldMax;
+            else if (accHoldLeft > 0 && --accHoldLeft == 0)
+                accentOff();
+            if (r.trig)
                 noteOn(r.note, r.accent);
             else if (r.gate && settleLeft > 0) // the CV still settling after a new note (setCvSettle): it jumps
             {
@@ -397,6 +412,7 @@ namespace va303
             st.pitchTarget = st.pitch = note;
             st.sliding = false;
             settleLeft = settleBlocks;
+            accHoldLeft = 0;
             st.gateOn = true;
             st.accented = accent;
             st.megAttacking = true;
@@ -414,8 +430,17 @@ namespace va303
             settleLeft = 0;
             st.holdLeft = (int)(p->gateHold * (real)0.001 * fsCtrl);
             // the accent ends with the gate, as the x0xb0x's MIDI firmware drops it (its sweep, its share of the amp,
-            // the short decay); otherwise it sounded on into the rest, 14 dB under the note (the 303's own sequencer
-            // holds it to the step's end, which a voice without steps doesn't know)
+            // the short decay). The 303's own sequencer holds it to the step's end: the note sounds on, 10 ... 13 dB
+            // under its start (acidvoice.com's TB-303). A voice without steps doesn't know that end, but a 303's gate is
+            // half a step: with accHold the accent goes on as long as the gate was on since its last trigger (block()
+            // counts), at most accHold, or up to the next note
+            accHoldLeft = gateLen < accHoldMax ? gateLen : accHoldMax;
+            if (accHoldLeft <= 0)
+                accentOff();
+        }
+
+        void accentOff()
+        {
             if (st.accented)
             {
                 st.accented = false;
@@ -436,6 +461,8 @@ namespace va303
         {
             if (knobsChanged)
                 calcControl();
+            if (VA303_BLOCK)
+                return renderBlock(out, n, in);
             for (int i = 0; i < n; i++)
             {
                 real acc = 0;
@@ -451,6 +478,156 @@ namespace va303
                 st.auxPrev = xi;
                 out[i] = acc;
             }
+        }
+
+        // tanhOverX(x) as a fraction n / d, for a common division
+        static inline void tanhFrac(real x, real &n, real &d)
+        {
+            const real a = std::fabs(x), x2 = x * x;
+            n = (real)27 + x2;
+            d = (real)27 + (real)9 * x2;
+            if (__builtin_expect(a >= (real)3, 0))
+                n = (real)1, d = a;
+        }
+
+        // The engine's loop: core() and ladder() with VA303_ITER 0 (their comments say what each step is), the state in
+        // locals over the block and the quotients of a core sample out of two divisions: the M7's takes 14 cycles, not
+        // pipelined, and core() and ladder() have ten. One of them inverts the ladder's two determinants, the other the
+        // denominators of the five conductances and of the output's limit.
+        __attribute__((noinline)) void renderBlock(real *out, int n, const real *in)
+        {
+            State &s = st;
+            const Params &P = *p;
+            real g = s.g, gInc = s.gInc, dt = s.dt, dtInc = s.dtInc, phase = s.phase, amp = s.amp;
+            real s1 = s.s[0], s2 = s.s[1], s3 = s.s[2], s4 = s.s[3];
+            real G0 = s.g0, G1 = s.gam[0], G2 = s.gam[1], G3 = s.gam[2], G4 = s.gam[3];
+            const bool hp2nd = P.fbHp2 > 0;
+            real fbLp = s.fbLp, fbLp2 = hp2nd ? s.fbLp2 : (real)0, hp1Lp = s.hp1Lp, hp2Lp = s.hp2Lp, fmAcc = s.fmAcc;
+            int ctrl = s.ctrl;
+            const real k = kRes, driveIn = P.driveIn, driveL = P.driveLadder, topG = P.topG;
+            const real ha1 = fbHa1, ha2 = hp2nd ? fbHa2 : (real)1, lpk1 = gFb * ha1, lpk2 = hp2nd ? gFb2 * ha2 : (real)0;
+            const real kh2 = k * ha2, kha = kh2 * ha1; // the feedback highpassed: k (ha v4 + hb)
+            const real c1 = capInv[0], outGain = resoGainLin * gainLin, leak1 = (real)1 + leak;
+            const real satIP = P.vcaSat > 0 ? satInvP : (real)0, satIN = P.vcaSat > 0 ? satInvN : (real)0;
+            const int w = in ? 2 : wave == 1 ? 1 : 0;
+            const real xGain = inGain * (w == 0 ? P.sawSign : (real)1);
+            for (int i = 0; i < n; i++)
+            {
+                real acc = 0;
+                for (int os = 0; os < OS; os++)
+                {
+                    if (--ctrl <= 0)
+                    {
+                        ctrl = CTRL;
+                        s.g = g, s.dt = dt, s.fmAcc = fmAcc;
+                        control();
+                        gInc = s.gInc, dtInc = s.dtInc, amp = s.amp, fmAcc = 0;
+                    }
+                    g += gInc;
+                    dt += dtInc;
+
+                    // the oscillator (core())
+                    phase += dt;
+                    if (phase >= (real)1)
+                        phase -= (real)1;
+                    real x;
+                    if (w == 0)
+                        x = (real)2 * phase - (real)1 - polyblep(phase, dt);
+                    else if (w == 1)
+                    {
+                        const real pw = s.sqW;
+                        real ph2 = phase - pw;
+                        x = ph2 < 0 ? (real)1 : (real)-1;
+                        if (ph2 < 0)
+                            ph2 += (real)1;
+                        x = (x + polyblep(phase, dt) - polyblep(ph2, dt)) * P.sqGain;
+                        s.sqSagLp += (x - s.sqSagLp) * aSqSag;
+                        x -= s.sqSagLp;
+                        s.sqSlew += (x - s.sqSlew) * (x > s.sqSlew ? aSqRise : (real)1);
+                        x = s.sqSlew;
+                    }
+                    else
+                        x = s.auxPrev + (in[i] - s.auxPrev) * ((real)(os + 1) / (real)OS);
+                    x *= xGain;
+                    hp1Lp += (x - hp1Lp) * aHp1;
+
+                    // the ladder: ladder()'s equations by Cramer's rule. The upper nodes with v1 given (g1 = g G1 ...):
+                    //   P2 v2 - g2 v3 = s2 + g1 v1,  -g2 v2 + P3 v3 - g3 v4 = s3,  -g3 v3 + P4 v4 = s4   (determinant E)
+                    // and the bottom one (1 + b1) v1 - b1 v2 + gk v4 = s1 + gi u0 with the feedback, times E
+                    const real u0 = x - hp1Lp + kha * fbLp + kh2 * fbLp2;
+                    const real h1 = g * c1, b1 = h1 * G1, gi = h1 * G0, gk = gi * kha;
+                    const real g1 = g * G1, g2 = g * G2, g3 = g * G3;
+                    const real q2 = (real)1 + g2, P2 = q2 + g1, P3 = q2 + g3, P4 = leak1 + g3 + g * G4 * topG;
+                    const real M34 = P3 * P4 - g3 * g3, g22 = g2 * g2, g23 = g2 * g3;
+                    const real E = P2 * M34 - g22 * P4;
+                    const real r3 = s3 * P4 + g3 * s4;                                     // node 3's right side, v4 eliminated
+                    const real r2 = g2 * r3;                                               // its share in v2 E
+                    const real r4 = g3 * P2 * s3 + (P2 * P3 - g22) * s4;                   // v4 E without node 2's right side
+                    const real det = E + b1 * (E - g1 * M34) + gk * g23 * g1;
+                    const real num = (s1 + gi * u0) * E + b1 * (M34 * s2 + r2) - gk * (g23 * s2 + r4);
+                    const real r = (real)1 / (det * E);                                    // both quotients' division
+                    const real v1 = num * (r * E), iE = r * det, t = s2 + g1 * v1;
+                    const real v2 = (M34 * t + r2) * iE;
+                    const real v3 = (P2 * r3 + g2 * P4 * t) * iE;
+                    const real v4 = (g23 * t + r4) * iE;
+
+                    // the coupling out of the filter, the amp
+                    hp2Lp += (v4 - hp2Lp) * aHp2;
+                    real y = (v4 - hp2Lp) * outGain;
+                    if (bassMod)
+                    {
+                        s.bassLp += (y - s.bassLp) * aBass;
+                        y += (BASS_HZ / BASS_MOD_HZ - (real)1) * s.bassLp;
+                    }
+                    y *= amp;
+
+                    // the pairs' conductances for the next sample and the output's limit: six fractions, one division
+                    real n0, n1, n2, n3, n4, n5, d0, d1, d2, d3, d4, d5;
+                    tanhFrac(driveIn * (u0 - kha * v4), n0, d0);
+                    tanhFrac(driveL * (v1 - v2), n1, d1);
+                    tanhFrac(driveL * (v2 - v3), n2, d2);
+                    tanhFrac(driveL * (v3 - v4), n3, d3);
+                    tanhFrac(driveL * v4, n4, d4);
+                    tanhFrac(y * (y > 0 ? satIP : satIN), n5, d5);
+                    const real d01 = d0 * d1, d23 = d2 * d3, d45 = d4 * d5, d0123 = d01 * d23;
+                    const real q = (real)1 / (d0123 * d45), q45 = q * d0123, qq = q * d45, q01 = qq * d23, q23 = qq * d01;
+                    G0 = n0 * d1 * q01;
+                    G1 = n1 * d0 * q01;
+                    G2 = n2 * d3 * q23;
+                    G3 = n3 * d2 * q23;
+                    G4 = n4 * d5 * q45;
+                    y *= n5 * d4 * q45;
+
+                    s1 = (real)2 * v1 - s1;
+                    s2 = (real)2 * v2 - s2;
+                    s3 = (real)2 * v3 - s3;
+                    s4 = (real)2 * v4 - s4;
+                    const real lp = lpk1 * v4 + ha1 * fbLp;
+                    fbLp = (real)2 * lp - fbLp;
+                    fbLp2 = (real)2 * (lpk2 * (v4 - lp) + ha2 * fbLp2) - fbLp2;
+
+                    if (muffler)
+                    {
+                        s.mufLp += (y - s.mufLp) * aMuf;
+                        const real hi = y - s.mufLp, a = std::fabs(hi), knee = MUF_KNEE[muffler];
+                        if (a > knee)
+                        {
+                            const real wd = MUF_LIM[muffler] - knee, u = (a - knee) / wd;
+                            const real c = knee + wd * u * tanhOverX(u);
+                            y = s.mufLp + (hi < 0 ? -c : c);
+                        }
+                    }
+                    fmAcc += y;
+                    acc = decimate(y, os, acc);
+                }
+                if (w == 2)
+                    s.auxPrev = in[i];
+                out[i] = acc;
+            }
+            s.g = g, s.dt = dt, s.phase = phase, s.ctrl = ctrl, s.fmAcc = fmAcc;
+            s.s[0] = s1, s.s[1] = s2, s.s[2] = s3, s.s[3] = s4;
+            s.g0 = G0, s.gam[0] = G1, s.gam[1] = G2, s.gam[2] = G3, s.gam[3] = G4;
+            s.fbLp = fbLp, s.fbLp2 = fbLp2, s.hp1Lp = hp1Lp, s.hp2Lp = hp2Lp;
         }
 
         // what the model derives once (the fit reads them)
@@ -509,6 +686,7 @@ namespace va303
         }
         int blockSize, delayBlocks, fifoPos, wave;
         int settleBlocks, settleLeft; // setCvSettle(): the blocks after a new note in which the CV jumps, those left
+        int accHoldMax, accHoldLeft, gateLen; // accHold in blocks, those left, the gate's since its last trigger
         real inGain = (real)1; // the Overdrive (setOverdrive)
         bool dfCutoff = false; // the Devil Fish's Cutoff range (setDfCutoff)
         real cutScale = (real)1; // its factor on the cutoff beyond the 303's range (calcControl())
@@ -531,7 +709,7 @@ namespace va303
         bool knobsChanged;
         // the constants of the rate
         real aMegAtt, aVegAtt, aVeg, aSlide, aHp1, aHp2, aSqSag, aSqRise, aAccHp, gFb, gFb2, fallStep, bleedLin, gainLin;
-        real leak, aC36Off, aC36On, aAccVca, satP, satN, satInvP, satInvN;
+        real leak, aC36Off, aC36On, aAccVca, kneeRest, satP, satN, satInvP, satInvN;
         real kosc, capInv[4], cutTopInv, fbHa1, fbHa2;
         // the control's terms (per note and knobs)
         real cutBase, cutEnv, envTaperM, cutAcc, kRes, aMeg, tauMegMs, resoGainLin;
@@ -569,6 +747,8 @@ namespace va303
             aC36Off = coeffMs(p->accC36, fsCtrl);
             aC36On = coeffMs(p->accC36 / ((real)1 + C36_R119 / C36_R120), fsCtrl);
             aAccVca = coeffMs(p->accVcaTau, fsCtrl);
+            kneeRest = p->accVcaKnee > 0 ? p->accVcaKnee * std::log((real)1 + std::exp(-p->accVcaThr / p->accVcaKnee)) : (real)0;
+            accHoldMax = (int)(p->accHold * (real)0.001 * fs / blockSize + (real)0.5);
             // the output's saturation: the positive side at vcaSat, the negative at satAsym of it
             satP = p->vcaSat * gainLin;
             satN = satP * (p->satAsym > 0 ? p->satAsym : (real)1);
@@ -841,16 +1021,21 @@ namespace va303
                 // share as without C36: (V - thr) (1 + R120/R119) / (R120/R119) = source - thr
                 const real src = s.accented ? accDrive * knob.a : (real)0;
                 const real r = C36_R120 / C36_R119;
-                if (p->accVcaKnee > 0)
+                if (src <= 0 && s.c36 < (real)1e-5) // C36 empty and no accent: nothing into the amp, no exp, no log
+                    s.c36 = accAmp = 0;
+                else if (p->accVcaKnee > 0)
                 {
                     // D27 as a diode, not a switch: it turns on over the knee (the softplus of the voltage over its
-                    // threshold; its slope, how far it conducts, blends C36's charge and discharge)
+                    // threshold, less what it is with C36 empty, which held the amp open at rest, the saw 72 dB under
+                    // an accent; its slope, how far it conducts, blends C36's charge and discharge; without an accent
+                    // it only drains C36: the blend charged it a little towards the threshold, and that never ended)
                     const real x = (s.c36 - p->accVcaThr) / p->accVcaKnee;
                     const real e = x < (real)20 ? std::exp(x < (real)-20 ? (real)-20 : x) : (real)0;
-                    const real on = x < (real)20 ? e / ((real)1 + e) : (real)1;
                     const real vInf = (src + p->accVcaThr / r) / ((real)1 + (real)1 / r);
+                    const real on = src <= 0 && s.c36 < vInf ? (real)0 : x < (real)20 ? e / ((real)1 + e) : (real)1;
                     s.c36 += on * (vInf - s.c36) * aC36On + ((real)1 - on) * (src - s.c36) * aC36Off;
-                    accAmp = (x < (real)20 ? p->accVcaKnee * std::log((real)1 + e) : s.c36 - p->accVcaThr) * ((real)1 + r) / r;
+                    accAmp = ((x < (real)20 ? p->accVcaKnee * std::log((real)1 + e) : s.c36 - p->accVcaThr) - kneeRest) *
+                             ((real)1 + r) / r;
                 }
                 else
                 {
