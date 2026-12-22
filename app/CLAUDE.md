@@ -388,6 +388,13 @@ for (size_t i = 0; i < LEN_OF(_names); i++)
   the main loop is inside `malloc()` (loading another track's engine, USB), and the heap has no lock. What `process()`
   may need, `setup()` reserves (`SYNTH/plaits.cpp`: SYNTH/Plaits keeps the memory of its largest model in every voice
   and makes another model's engine in it with placement new).
+- **Tables shared by the tracks:** `machine::sharedMemory("name/1", size, init)` (in `setup()`) gives every engine
+  that asks for the same name with the same size one block: the first gets it zeroed and runs `init(mem, size)` on
+  it, the others the same pointer, filled; the last engine to go frees it. For a table computed at runtime that is
+  the same on every track (a wavetable, a filter's coefficient table, made once for all tracks of the app).
+  `nullptr` when the RAM is short, the name is taken with another size, or 16 names are in use: fall back to a copy
+  of the app's own. Not for state a track writes. A firmware before 2026-12-20 doesn't know it and doesn't start the
+  app.
 - `machine::fs_read("NAME", &size)` returns a named flash blob (ROM dumps, patch banks uploaded with the web app), or
   `nullptr` when it is missing. Show a hint in that case (`DRUMKITS/TR-707.cpp`: "ROMS NOT FOUND"). Names without a
   `/` are records of the blob index, at most 15 characters; names with one are in the chain of apps (31 characters).
@@ -420,12 +427,12 @@ for (size_t i = 0; i < LEN_OF(_names); i++)
 ```bash
 bash app/build.sh              # build changed apps (Git Bash on Windows)
 bash app/build.sh --rebuild    # build all
-bash app/build.sh --setup      # only the build tools (.venv, gcc, udynlink in .build/), no app built
+bash app/build.sh --setup      # only the build tools (.venv, gcc in .build/), no app built
 MCPU=cortex-m4 bash app/build.sh --rebuild   # -mcpu for mkmodule (default cortex-m7)
 ```
 
 - Needs bash, python3, curl, unzip, git and jq. The first run creates `.build/.venv`, downloads xpack
-  `arm-none-eabi-gcc` 15.2.1 (`GCC_VERSION` in `build.sh`) into `.build/` and clones `eh2k/udynlink`. The gcc: on
+  `arm-none-eabi-gcc` 15.2.1 (`GCC_VERSION` in `build.sh`) into `.build/`; mkmodule is in `lib/udynlink/`. The gcc: on
   Linux x64 only the parts the build uses, 31 MB from the release 0.0.0 of this repository (checked by its SHA-256,
   needs xz and sha256sum), else the xpack archive (307 MB).
 - An app is rebuilt when its `.bin` mtime differs from the `.cpp` mtime. Output goes to
@@ -472,6 +479,10 @@ MCPU=cortex-m4 bash app/build.sh --rebuild   # -mcpu for mkmodule (default corte
   // src_files: lib/x/a.c lib/x/b.c      (repo-root relative, repeatable) -> extra translation units
   ```
   - The greps are substring matches: `// xbuild_flags:` is **not** disabled, and any line containing `src_files` counts.
+  - The code is built with `-O3`. An `-O...` in `build_flags` takes its place (mkmodule and the web app's build,
+    since 2026-12-20; before, the `-O3` came after the flags and won): `-O2` for an app whose code size matters more
+    than the last per cent of CPU (measured on large DSP apps: 7-10 % smaller code at about the same CPU; `-Os` was
+    up to 3 times slower there).
   - `-mfloat-abi=soft` apps (`SEQ/EuclidRythm.cpp`, `SEQ/TuringMachine.cpp`) must avoid float
     arithmetic because of the `__aeabi_` rule. They use fixed-point math (`fpsin`).
 - `WARNING: Ingoring unknown symbol '.text' in relocation list` (on the console, not in the log) is harmless: it
@@ -526,7 +537,7 @@ MCPU=cortex-m4 bash app/build.sh --rebuild   # -mcpu for mkmodule (default corte
   blob from `setup()` with `gfx::message()`, which only sets the text.
 - 0 V with the `V_OCT` knob at C4 plays C4 (MIDI 60); the knob shows the note of 0 V. An engine for another register
   sets the knob's default (`SYNTH/VA-303.cpp`: C2, the 303's C at 0 V, as `SEQ/303-Patterns` sends it).
-- Faust DSP: implement the `faust/ui.hxx` `UIGlue` callbacks as `addParam` (`FX/Rev-Dattorro.cpp`, `DRUMS/Djembe.cpp`).
+- Faust DSP: implement the `faust/ui.hxx` `UIGlue` callbacks as `addParam` (`DRUMS/Djembe.cpp`).
 - One binary, many engines: several `ENGINE_NAME` names, then branch with `strcmp(engine::name(), ...)` in `setup()`
   (`SYNTH/plaits.cpp`, `CV/EnvGen.cpp`). The I/O is inferred per binary, so every engine of it gets each input any
   of them references; engines with other inputs go into apps of their own. Names may span categories, and a

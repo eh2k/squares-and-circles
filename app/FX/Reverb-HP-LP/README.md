@@ -4,7 +4,8 @@
 
 Reverb followed by a resonant high-pass and low-pass, described by its author as a "dance patch for disco mixers".
 It's the Spin Semiconductor FV-1 program `dance_ir_h_l` ([dance_ir_h_l.spn](../../../lib/fv1/spn/dance_ir_h_l.spn)),
-translated to C++ ([dance_ir_h_l.hpp](../../../lib/fv1/spn/dance_ir_h_l.hpp)) and run on the FX/FV1emu emulator.
+translated to C++ ([dance_ir_h_l.hpp](../../../lib/fv1/spn/dance_ir_h_l.hpp)) and compiled in
+with the FV-1 arithmetic of FX/FV1emu ([FV1.hpp](../../../lib/fv1/FV1.hpp), `FV1_static`).
 
 ```
 in L/R -> (L + R) / 4 -> reverb -> mix with the dry L/R (Reverb) -> HP -> LP -> out L/R
@@ -42,7 +43,7 @@ resonant damping, and the bypass at the knob ends is a blend that fades out quic
 The program runs at 48 kHz instead of the FV-1's usual 32.768 kHz, so delays are shorter and filter frequencies
 higher than on the chip (see FX/FV1emu).
 
-Code 5.1 KB, RAM 66 KB.
+Code 3.9 KB, RAM 66 KB.
 
 ## License and credits
 

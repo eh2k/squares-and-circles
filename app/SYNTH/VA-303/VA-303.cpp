@@ -18,6 +18,7 @@
 #include "va303/va303_tb303h.h" // TB-303e with a pattern on the x0xb0x, long bright accents at a low cutoff, the Reso
                                 // pot's S and the ring at full Reso of dinsync's TB-303
 #include "va303/va303_tb303i.h" // the circuit's ladder with the couplings and the Cutoff pot both units want
+#include "va303/va303_tb303j.h" // TB-303h with acidvoice.com's TB-303's accent, held to the step's end
 
 ENGINE_NAME("SYNTH/VA-303");
 // the 303 of the release (github.com/eh2k/squares-and-circles) it replaces there, SYNTH/XX-303 (2026-10-31 ...
@@ -43,17 +44,19 @@ static const char *_waveforms[] = {"SAW", "SQR", "AUX"};
 // lifting the cutoff's floor (long bright accents at a low cutoff), the Reso pot's S (most of the resonance at three
 // quarters of its turn) and a shorter ring at full Reso; TB-303i: the circuit's ladder (its capacitors, the couplings
 // into the filter and into the VCA, the Cutoff pot's flatter top), right in the phases of both units, where the others
-// bend the capacitors for the band levels. The index a patch stores: until 2026-11-03 1 was CIRCUIT and 2 TB-303b; until
-// 2026-11-05 1 TB-303b, 2 TB-303c, 3 TB-303d (TB-303b and TB-303c left out for the flash, TB-303d and TB-303e better on
-// the measures: a patch of then plays another one); until 2026-11-08 0 was TB-303, the recordings alone (left out: its
-// ladder latches above about 20 times the Overdrive, MODEL.md), so the knob starts at 1; until 2026-11-19 3 was
-// TB-303f and 4 TB-303g, the steps from TB-303e to TB-303h (left out: TB-303h as close or closer on every reference;
-// no patch had them, the app not released), 5 TB-303h and 6 TB-303i
+// bend the capacitors for the band levels; TB-303j (2026-12-22): TB-303h with the accent of a second TB-303
+// (acidvoice.com's), which sounds on after the gate to the step's end. The index a patch stores: until 2026-11-03 1 was
+// CIRCUIT and 2 TB-303b; until 2026-11-05 1 TB-303b, 2 TB-303c, 3 TB-303d (TB-303b and TB-303c left out for the flash,
+// TB-303d and TB-303e better on the measures: a patch of then plays another one); until 2026-11-08 0 was TB-303, the
+// recordings alone (left out: its ladder latches above about 20 times the Overdrive, MODEL.md), so the knob starts at
+// 1; until 2026-11-19 3 was TB-303f and 4 TB-303g, the steps from TB-303e to TB-303h (left out: TB-303h as close or
+// closer on every reference; no patch had them, the app not released), 5 TB-303h and 6 TB-303i
 static int32_t _char = 3; // TB-303h
-static const char *_characterNames[] = {"TB-303d", "TB-303e", "TB-303h", "TB-303i"}; // 1 ... 4
+static const char *_characterNames[] = {"TB-303d", "TB-303e", "TB-303h", "TB-303i", "TB-303j"}; // 1 ... 5
 static const va303::Params *character(int32_t i)
 {
-    return i == 4   ? &va303::tb303iParams
+    return i == 5   ? &va303::tb303jParams
+           : i == 4 ? &va303::tb303iParams
            : i == 3 ? &va303::tb303hParams
            : i == 2 ? &va303::tb303eParams
                     : &va303::tb303dParams;

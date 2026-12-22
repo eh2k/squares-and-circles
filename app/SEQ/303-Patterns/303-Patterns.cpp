@@ -63,6 +63,15 @@ const uint8_t xmb_filled_circle_7x7[7] = {0x80, 0x88, 0x9c, 0xbe, 0x9c, 0x88, 0x
 
 uint8_t pattern[16];
 
+// the bank #PAT chooses from: the blob 303PATTERNS when the module has it (the 303 pattern editor of the web app,
+// Extras), else the built-in x0xb0x_patterns. 16 bytes a pattern as in lib/misc/patterns_303.h (note | ACCENT |
+// SLIDE, REST; 0xFF ends a shorter one), at most BANK_MAX of them; the blob replaces the built-in ones, it does not add
+// to them. No "/" in the name: a record of the blob index, which Remove Extras and FORMAT SD empty
+static constexpr const char *BANK_BLOB = "303PATTERNS";
+static constexpr size_t BANK_MAX = 128;
+static const uint8_t (*_bank)[16] = x0xb0x_patterns;
+static int32_t _bank_size = LEN_OF(x0xb0x_patterns);
+
 int32_t last_val[4] = {-1, -1, -1, -1};
 
 inline int32_t note_to_voct(uint8_t note)
@@ -107,9 +116,31 @@ inline uint8_t &pattern_at(int pos)
     return pattern[pos % LEN_OF(pattern)];
 }
 
+// pattern sel of the bank into pattern[]: a shorter one repeated to fill the 16 steps, one without a step all rests
+static void load_pattern(int32_t sel)
+{
+    CONSTRAIN(sel, 0, _bank_size - 1);
+    memcpy(pattern, _bank[sel], sizeof(pattern));
+    size_t l = 0;
+    for (l = 0; l < LEN_OF(pattern); l++)
+        if (pattern[l] == 0xff)
+            break;
+
+    for (size_t i = l; i < LEN_OF(pattern); i++)
+        pattern[i] = l ? pattern[i - l] : REST;
+}
+
 void engine::setup()
 {
-    engine::addParam("#PAT", &pattern_select, 0, LEN_OF(x0xb0x_patterns) - 1);
+    size_t len = 0;
+    const uint8_t *blob = machine::fs_read(BANK_BLOB, &len);
+    if (blob && len >= sizeof(pattern))
+    {
+        _bank = (const uint8_t (*)[16])blob;
+        _bank_size = std::min(len / sizeof(pattern), BANK_MAX);
+    }
+
+    engine::addParam("#PAT", &pattern_select, 0, _bank_size - 1);
     engine::addParam("#SHFT", &pattern_shift, -16, 16);
     engine::addParam("#LEN", &pattern_len, 0, 16);
     engine::addParam("#GATE", &gate_len, 1, 6);
@@ -153,20 +184,17 @@ void engine::process()
     if (pattern_select != last_pattern_select)
     {
         last_pattern_select = pattern_select;
-        memcpy(pattern, x0xb0x_patterns[pattern_select], sizeof(pattern));
-        size_t l = 0;
-        for (l = 0; l < LEN_OF(pattern); l++)
-            if (pattern[l] == 0xff)
-                break;
-
-        for (size_t i = l; i < LEN_OF(pattern); i++)
-            pattern[i] = pattern[i - l];
+        load_pattern(pattern_select);
     }
 
     const uint32_t steps = engine_sync::steps();
 
     if (engine_sync::stepChanged())
     {
+        // the bank read again at each step (16 bytes): a pattern the web app's editor changes in the emulator's blob
+        // plays from its next step on
+        load_pattern(pattern_select);
+
         seq_pos = steps % pattern_len;
 
         prev_note = curr_note;

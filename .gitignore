@@ -5,6 +5,6 @@
 *.log
 *.txt
 *.bin.h
-app/__pycache__/
+__pycache__/
 .build/
 .venv/

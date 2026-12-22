@@ -134,10 +134,12 @@ BD, SD and HH, each a TRIG of its own on the I/O page (`-` by default) and a MID
 New Day and 26 more breaks. Which, from where and how they were packed: [loops/README.md](loops/README.md). The
 screenshot shows the Amen.
 
-The web app writes them onto a module one by one: Extras, [Breaks] lists the loops of
-[yaxu/clean-breaks](https://github.com/yaxu/clean-breaks), fetches the WAVs of those checked from there, packs them in
-the page (`web-app/js/breakpack.mjs`, `break_pack.py` in JavaScript: the same bytes as `loops/`, a second or so each;
-`node app/DRUMS/Breaks/break_pack_test.mjs` compares them) and writes them as `<Name>.loop` (`web-app/js/breaks.js`).
+The web app writes them onto a module one by one: Extras, [Breaks] (or DRUMS/Breaks in the emulator's list) plays
+the app in the emulator with the loops of [yaxu/clean-breaks](https://github.com/yaxu/clean-breaks) listed under it (a
+click on one puts Loop on it), checked those on the module; [Apply] fetches the WAVs of those checked from there,
+packs them in the page (`web-app/js/breakpack.mjs`, `break_pack.py` in JavaScript: the same bytes as `loops/`, a
+second or so each; `node app/DRUMS/Breaks/break_pack_test.mjs` compares them) and writes them as `<Name>.loop`
+(`web-app/js/breaks.js`).
 
 ## The format
 

@@ -648,6 +648,24 @@ namespace machine
 {
     EXTERN_C const uint8_t *fs_read(const char *blobName, size_t *blobSize = nullptr);
 
+    EXTERN_C void *shared_memory(const char *name, size_t size, bool *first); // sharedMemory() below
+
+    // SIZE bytes shared by every engine that asks for NAME with the SAME SIZE: a table computed at runtime that would
+    // be the same on every track (SYNTH/XX-303's wavetable). The first engine gets them zeroed and runs INIT on them
+    // (from its setup(), as a malloc() there), the others get the same pointer, filled; the last engine to go frees
+    // them. nullptr when the RAM is short, NAME is taken with another size, or 16 names are in use: fall back to a
+    // copy of the app's own. Several apps may share a block by its name; one that means other contents gives it a
+    // name of its own, with a version ("xx303_wave/1"). Call it in setup(), not in process(). A firmware before
+    // 2026-12-20 doesn't know it and doesn't start the app
+    inline void *sharedMemory(const char *name, size_t size, void (*init)(void *mem, size_t size) = nullptr)
+    {
+        bool first = false;
+        void *mem = shared_memory(name, size, &first);
+        if (mem != nullptr && first && init != nullptr)
+            init(mem, size);
+        return mem;
+    }
+
     inline uint32_t raw_digital_inputs()
     {
         return *__digital_inputs_u32_p;

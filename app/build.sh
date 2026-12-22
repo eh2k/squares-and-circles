@@ -86,12 +86,33 @@ fi
 export GCC_PATH=$(realpath ${BUILD_DIR}/${GCC_XPACK}/bin/)
 export PATH="${PATH}:${GCC_PATH}"
 
-# --toolchain: only the gcc above, no .venv, no udynlink (the firmware build, the GitHub workflows)
+# --toolchain: only the gcc above, no .venv (the firmware build, the GitHub workflows)
 if [[ "$1" == "--toolchain" ]]; then
     exit 0
 fi
 
-[[ -d ${BUILD_DIR}/.venv ]] || python3 -m venv ${BUILD_DIR}/.venv
+# a venv whose python no longer runs, or without pip, is made anew: it links the system's python of its creation
+# (pyvenv.cfg), which an update takes away (2026-12, the container: 3.12 -> 3.14; its .requirements still matched, so
+# pip never ran again and make_firmware_full.py found no intelhex); a python3 -m venv without ensurepip (Debian/Ubuntu:
+# python3-venv missing) leaves one without activate and pip
+venv_ok() {
+    local py
+    for py in ${BUILD_DIR}/.venv/bin/python ${BUILD_DIR}/.venv/Scripts/python; do
+        "$py" -c 'import pip' 2>/dev/null && return 0
+    done
+    return 1
+}
+if [[ -d ${BUILD_DIR}/.venv ]] && ! venv_ok; then
+    echo "app/build.sh: ${BUILD_DIR}/.venv has no working python or pip, made anew"
+    rm -rf "${BUILD_DIR:?}/.venv"
+fi
+if [[ ! -d ${BUILD_DIR}/.venv ]]; then
+    python3 -m venv ${BUILD_DIR}/.venv && venv_ok || {
+        rm -rf "${BUILD_DIR:?}/.venv"
+        echo "app/build.sh: python3 -m venv failed (Debian/Ubuntu: apt install python3-venv)"
+        exit 1
+    }
+fi
 
 [[ -f ${BUILD_DIR}/.venv/bin/activate ]] && source ${BUILD_DIR}/.venv/bin/activate
 [[ -f ${BUILD_DIR}/.venv/Scripts/activate ]] && source ${BUILD_DIR}/.venv/Scripts/activate
@@ -108,15 +129,15 @@ if [[ "$(cat ${BUILD_DIR}/.venv/.requirements 2>/dev/null)" != "${REQ_SUM}" ]]; 
     echo "${REQ_SUM}" > ${BUILD_DIR}/.venv/.requirements
 fi
 
-if [[ -d ./machine/lib/udynlink ]]; then
-    mkmodule=$(realpath ./machine/lib/udynlink/scripts/mkmodule)
-else
-    if [[ ! -d ${BUILD_DIR}/udynlink ]]; then
-        git clone https://github.com/eh2k/udynlink.git ${BUILD_DIR}/udynlink/
-    fi
-
-    mkmodule=$(realpath ${BUILD_DIR}/udynlink/scripts/mkmodule)
+# mkmodule of eh2k/udynlink: in the dev repository its submodule, in the release files of it (lib/udynlink, the version
+# the release's apps were built with)
+mkmodule=./machine/lib/udynlink/scripts/mkmodule
+[[ -d ./machine ]] || mkmodule=./lib/udynlink/scripts/mkmodule
+if [[ ! -f $mkmodule ]]; then
+    echo "app/build.sh: no $mkmodule (the dev repository: git submodule update --init)"
+    exit 1
 fi
+mkmodule=$(realpath $mkmodule)
 
 # target cpu for -mcpu, e.g. MCPU=cortex-m4 bash app/build.sh (needs a mkmodule with --mcpu)
 MCPU=${MCPU:-cortex-m7}
@@ -133,8 +154,7 @@ if ! which arm-none-eabi-gcc; then
     exit 1
 fi
 
-# --setup: only the tools above (.venv, arm-none-eabi-gcc, udynlink), no app built: the SessionStart hook of the
-# release's .claude/settings.json runs it at the start of a Claude Code session in the cloud
+# --setup: only the tools above (.venv, arm-none-eabi-gcc), no app built
 if [[ "$1" == "--setup" ]]; then
     echo "app/build.sh: the build tools are ready"
     exit 0

@@ -177,11 +177,28 @@ struct Juno60_Chorus_BBD
         maxR = BBD_Line::hz_rate_for_delay(mode_.maxDelayR, bbd_stages) / SAMPLE_RATE;
     }
 
+    static constexpr unsigned interp_size = 128;
+    // the reduced order of both Juno-60 filters (BBD::filter_order(): a real pole and two conjugate pairs of five,
+    // lib/bbd/bbd_filter.cc j60), the rows of their coefficients in the shared block
+    static constexpr unsigned order = 3;
+    static constexpr unsigned nin = order * interp_size, nout = order * interp_size;
+
+    // sharedMemory()'s init: the coefficients of both filters (input's first) into MEM
+    static void fill_coefs(void *mem, size_t)
+    {
+        cdouble *g = (cdouble *)mem;
+        BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fin_j60, g);
+        BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fout_j60, g + nin);
+    }
+
     Juno60_Chorus_BBD()
     {
-        const unsigned interp_size = 128;
-        fin = BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fin_j60);
-        fout = BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fout_j60);
+        // the filters' coefficients (6 KB, the same on every track): one copy for all JU60 tracks
+        // (machine::sharedMemory(), made by the first), each track only its poles; where the firmware has no block,
+        // its own (compute_filter() new's them)
+        cdouble *g = (cdouble *)machine::sharedMemory("ju60_bbd/1", (nin + nout) * sizeof(cdouble), fill_coefs);
+        fin = BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fin_j60, g, g != nullptr);
+        fout = BBD::compute_filter(SAMPLE_RATE, interp_size, bbd_fout_j60, g ? g + nin : nullptr, g != nullptr);
 
         _delayL.setup(bbd_stages, fin, fout);
         _delayR.setup(bbd_stages, fin, fout);

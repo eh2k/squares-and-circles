@@ -4,7 +4,8 @@
 
 Gated reverb: a dense burst of reflections that stops dead after the gate time. Good on drums. It's the FV-1
 program "OEM1_4 Gated Reverb" from Spin Semiconductor ([OEM1_4.spn](../../../lib/fv1/spn/OEM1_4.spn)), translated to
-C++ ([OEM_1_4.hpp](../../../lib/fv1/spn/OEM_1_4.hpp)) and run on the FX/FV1emu emulator. Mono in, stereo out.
+C++ ([OEM_1_4.hpp](../../../lib/fv1/spn/OEM_1_4.hpp)) and compiled in
+with the FV-1 arithmetic of FX/FV1emu ([FV1.hpp](../../../lib/fv1/FV1.hpp), `FV1_static`). Mono in, stereo out.
 
 ## Parameters
 
@@ -35,7 +36,7 @@ damping, and three allpasses per side make the stereo spread.
 The original is written for 32.768 kHz (gate up to 436 ms, predelay up to 125 ms); here it runs at 48 kHz, so the
 times are 0.68x as long.
 
-Code 5.5 KB, RAM 66 KB.
+Code 4.2 KB, RAM 66 KB.
 
 ## License and credits
 

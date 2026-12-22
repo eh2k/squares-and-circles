@@ -19,6 +19,10 @@
 #include <array>
 #include <vector>
 
+#if defined(__ARM_ARCH_7EM__)
+#include <arm_acle.h>
+#endif
+
 constexpr int SIN0_RATE = 0x00;
 constexpr int SIN0_RANGE = 0x01;
 constexpr int SIN1_RATE = 0x02;
@@ -892,5 +896,187 @@ public:
             this->regs[i].clear();
 
         this->program = program;
+    }
+};
+
+// The FV-1 for one program translated to C++ (spn/*.hpp), bit-exact to the class FV1 above, which FV1emu's
+// translated code and the web app keep using. There each instruction left its ACC, PACC and registers in memory (the
+// asm of SSAT24() and MUL() volatile or opaque to the compiler). Here execute() works on a local copy of the state
+// with the program inlined: the registers are variables, a PACC nobody reads and a multiplication by 1 or 0 are gone.
+//
+//   #include "fv1/FV1.hpp"
+//   #define FV1 FV1_static
+//   #include "fv1/spn/OEM_1_4.hpp"    // static void program(FV1 *fv1)
+//   #undef FV1
+//   static FV1_static fv1; ... fv1.init(calloc(1, FV1_static::DELAY_BYTES)); ... fv1.execute<program>(...)
+//
+// Only the instructions these programs use; of the LFOs only RMP0 (WLDR, CHO_RDA, CHO_RDAL).
+class FV1_static
+{
+    static constexpr int F = FixedPoint::F;
+    static constexpr int RAMP_RANGE = 0x3fffff; // RampLFO::AMP_4096
+
+    int acc = 0;
+    int pacc = 0;
+    int lr = 0;
+    int regs[REG31 + 1] = {};
+    int ramp = 0; // RMP0
+    unsigned p = 0;
+    bool first_run = true;
+    int16_t *mem = nullptr;
+
+    INLINE static int sat(int x)
+    {
+#if defined(__ARM_ARCH_7EM__)
+        if (!__builtin_constant_p(x))
+            return __ssat(x, 24);
+#endif
+        return x > F - 1 ? F - 1 : x < -F ? -F
+                                          : x;
+    }
+
+    // (a * b) >> 23 as SMMUL, the high word of (a << 7) * (b << 2): a of up to 25 bits (a difference), b of up to 26
+    INLINE static int mul(int a, int b)
+    {
+        if (__builtin_constant_p(b) && (b == 0 || b == F || b == -F))
+            return b == 0 ? 0 : b == F ? a : -a;
+        return (int)(((int64_t)(a * 128) * (b * 4)) >> 32);
+    }
+
+    // the same of an A within 24 bits, saturated: no need to for a constant B in ]-1, 1]
+    INLINE static int mul_sat(int a, int b)
+    {
+        return __builtin_constant_p(b) && b > -F && b <= F ? mul(a, b) : sat(mul(a, b));
+    }
+
+    INLINE static int from_float(float x)
+    {
+        return sat((int)(x * F));
+    }
+
+    INLINE void set(int x) // ACC, the one before in PACC
+    {
+        pacc = acc;
+        acc = sat(x);
+    }
+
+    INLINE void scale_acc(int scale)
+    {
+        pacc = acc;
+        acc = mul_sat(acc, scale);
+    }
+
+    INLINE int ramp_range() const
+    {
+        return RAMP_RANGE >> (regs[RMP0_RANGE] >> RampLFO::AMP_OFFSET);
+    }
+
+public:
+    static constexpr size_t DELAY_BYTES = (MAX_DELAY_ADDR + 1) * sizeof(int16_t);
+
+    // DELAY: DELAY_BYTES zeros
+    void init(void *delay)
+    {
+        mem = (int16_t *)delay;
+    }
+
+    bool ready() const
+    {
+        return mem != nullptr;
+    }
+
+    INLINE void SOF(int scale, int offset) { set(mul(acc, scale) + offset); }
+    INLINE void AND(int mask) { set(FixedPoint::fixSign(acc & mask)); }
+    INLINE void RDAX(int addr, int scale) { set(mul(regs[addr], scale) + acc); }
+    INLINE void MULX(int addr) { set(mul(acc, regs[addr])); }
+
+    INLINE void WRAX(int addr, int scale)
+    {
+        regs[addr] = acc;
+        scale_acc(scale);
+    }
+
+    INLINE void RDFX(int addr, int scale)
+    {
+        set(mul(acc - regs[addr], scale) + regs[addr]);
+    }
+
+    INLINE void WRHX(int addr, int scale)
+    {
+        regs[addr] = acc;
+        set(mul(acc, scale) + pacc);
+    }
+
+    INLINE void EXP(int scale, int offset)
+    {
+        const int e = acc >= 0 ? FixedPoint::MAX : sat(exp2i(acc));
+        set(mul(e, scale) + offset);
+    }
+
+    INLINE void RDA(int addr, int scale)
+    {
+        lr = mem[(addr + p) & MAX_DELAY_ADDR] * 256;
+        set(mul(lr, scale) + acc);
+    }
+
+    INLINE void WRA(int addr, int scale)
+    {
+        mem[(addr + p) & MAX_DELAY_ADDR] = acc >> 8;
+        scale_acc(scale);
+    }
+
+    INLINE void WRAP(int addr, int scale)
+    {
+        mem[(addr + p) & MAX_DELAY_ADDR] = acc >> 8;
+        set(mul_sat(acc, scale) + lr);
+    }
+
+    INLINE void WLDR(int, int freq, int amp)
+    {
+        regs[RMP0_RATE] = sat(freq << 8);
+        regs[RMP0_RANGE] = sat(amp << RampLFO::AMP_OFFSET);
+        ramp = 0;
+    }
+
+    INLINE void CHO_RDA(int, int flags, int addr) // the flags REG and COMPC
+    {
+        RDA(addr + (ramp >> 10), flags & CHO_COMPC ? FixedPoint::MAX / 2 - ramp : ramp);
+    }
+
+    INLINE void CHO_RDAL(int) { set(ramp); }
+
+    INLINE int SKP(int flags, int nskip) const
+    {
+        return ((flags & SKP_RUN) && !first_run) || ((flags & SKP_ZRO) && acc == 0) ||
+                       ((flags & SKP_GEZ) && acc > 0) || ((flags & SKP_NEG) && acc < 0)
+                   ? nskip
+                   : 0;
+    }
+
+    template <void (*PROGRAM)(FV1_static *)>
+    void execute(const float *in_l, const float *in_r, float pot0, float pot1, float pot2, float *out_l, float *out_r,
+                 size_t size)
+    {
+        FV1_static s = *this;
+        s.regs[POT0] = from_float(pot0);
+        s.regs[POT1] = from_float(pot1);
+        s.regs[POT2] = from_float(pot2);
+
+        for (size_t i = 0; i < size; i++)
+        {
+            s.regs[ADCL] = from_float(in_l[i]);
+            s.regs[ADCR] = from_float(in_r[i]);
+
+            PROGRAM(&s);
+
+            s.first_run = false;
+            s.p--;
+            s.ramp = (s.ramp - (s.regs[RMP0_RATE] >> 12)) & s.ramp_range();
+
+            out_l[i] = (float)s.regs[DACL] / F;
+            out_r[i] = (float)s.regs[DACR] / F;
+        }
+
+        *this = s;
     }
 };

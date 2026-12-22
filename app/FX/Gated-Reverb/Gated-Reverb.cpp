@@ -5,18 +5,18 @@ ENGINE_INSERT_FX(); // offered as INSERT-FX of a track (the I/O page)
 #define INLINE __attribute__((always_inline))
 
 #include "fv1/FV1.hpp"
-#include "fv1//spn/OEM_1_4.hpp"
+#define FV1 FV1_static
+#include "fv1/spn/OEM_1_4.hpp"
+#undef FV1
 
 static float raw = 0;
 static float pot0, pot1, pot2;
 
-static uint32_t mem[sizeof(FV1) / sizeof(uint32_t)];
-static FV1 *fv1 = nullptr;
+static FV1_static fv1; // its delay memory (64 KB) is allocated: the registers stay in the fast RAM
 
 void engine::setup()
 {
-    fv1 = new (mem) FV1(); // Issue with static constructor !?
-    fv1->setFx(program);
+    fv1.init(calloc(1, FV1_static::DELAY_BYTES));
 
     raw = 1.f;
     pot0 = 0.5f;
@@ -37,7 +37,14 @@ void engine::process()
     auto outputL = engine::outputBuffer<0>();
     auto outputR = engine::outputBuffer<1>();
 
-    fv1->execute(inputL, inputR, pot0, pot1, pot2, outputL, outputR, FRAME_BUFFER_SIZE);
+    if (!fv1.ready()) // no RAM: dry
+    {
+        memcpy(outputL, inputL, sizeof(float) * FRAME_BUFFER_SIZE);
+        memcpy(outputR, inputR, sizeof(float) * FRAME_BUFFER_SIZE);
+        return;
+    }
+
+    fv1.execute<program>(inputL, inputR, pot0, pot1, pot2, outputL, outputR, FRAME_BUFFER_SIZE);
 
     for (int i = 0; i < FRAME_BUFFER_SIZE; ++i)
     {

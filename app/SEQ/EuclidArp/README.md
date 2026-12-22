@@ -57,7 +57,7 @@ min11, HD, FD).
   too (not the notes of another track on V/OCT-INPUT `$<n>MIDI`).
 - V/OCT-INPUT with QUANTIZER/ROOT, TRANSPOSE and FINE transposes the arpeggio; MIDI notes on the track's channel
   too (note 60 = no change); V/OCT-INPUT `$<n>MIDI` takes the notes of track n in place of the CV
-  ([MIDI/Chords](../../MIDI/Chords/README.md): the chords' roots). The QUANTIZER scale also quantizes the output,
+  (MIDI/Chords: the chords' roots). The QUANTIZER scale also quantizes the output,
   glides included.
 
 | Output | Signal |

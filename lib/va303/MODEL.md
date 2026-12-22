@@ -11,7 +11,7 @@ serve as a cross-check of the dynamics only. The character TB-303b (below) adds 
 the resonance's ring and the accent's first 40 ms, and the parts they pointed to.
 
 The constants are the fields of `va303::Params` (`va303.h`, the `VA303_PARAMS` list, each with its comment); the
-fitted sets are the characters' (`va303_tb303d.h`, `va303_tb303e.h`, `va303_tb303h.h`, `va303_tb303i.h`, the app's
+fitted sets are the characters' (`va303_tb303d.h`, `va303_tb303e.h`, `va303_tb303h.h`, `va303_tb303i.h`, `va303_tb303j.h`, the app's
 default `va303::tb303hParams`; the first fit `va303::tb303Params` is no longer in the app, TB-303b, TB-303c, TB-303f
 and TB-303g are left out with their headers). This file says where each comes from.
 
@@ -180,7 +180,9 @@ and TB-303g are left out with their headers). This file says where each comes fr
   falls with a time of its own instead of the MEG's: it follows the MEG up and falls from its peak with `accVcaTau` ms
   (0: the MEG itself, TB-303). `accVcaKnee` (TB-303e): D27 a diode, not a switch: it turns on over that width (of the
   envelope's peak) around its threshold, the softplus of the voltage over it, its slope blending C36's charge and
-  discharge (0: a switch). The recordings show the threshold plainly (SET-A5): the
+  discharge (0: a switch). Since 2026-12-22 less the softplus's value with C36 empty (`kneeRest`), and D27 only drains
+  C36 without an accent (the blend charged it towards the threshold for good): both held the VCA open at rest, the saw
+  71 ... 74 dB under an accent's peak with TB-303e, h and i, now over 130. The recordings show the threshold plainly (SET-A5): the
   accented note is as loud as the plain one with the Accent pot at 25 and 50 %, 7 dB louder at 75 %, 10 dB at 100 %.
   `accHp` a coupling (0 none). `bleed`: what the closed VCA lets through (-60 dB in the recordings).
 - **Which notes are accented** (since 2026-11-05): the accent is the step's, taken at each trigger, a slid note's too
@@ -188,7 +190,8 @@ and TB-303g are left out with their headers). This file says where each comes fr
   accented slid note were missing), and it ends with the gate: its sweep, its share of the amp and the short decay.
   The x0xb0x's MIDI firmware drops it so; before, an accented note sounded on into the rest after it, at full Cutoff
   and Reso 5 dB under the note 40 ... 60 ms after the gate. The 303's own sequencer holds the accent to the step's end
-  (Sonic Potions), which a voice without steps does not know; dinsync's notes (gates of 1.3 s) cannot tell, and the
+  (Sonic Potions), which a voice without steps does not know (since 2026-12-22 `accHold`, TB-303j, guesses it from the
+  gate); dinsync's notes (gates of 1.3 s) cannot tell, and the
   fit's measures did not change (1.213 / 1.083 dB, the x0xb0x's parts the same), nor did test_qemu's checksums.
 - **The output amplifier** clips the loudest notes on one side: every accented saw of the recordings peaks at -0.36
   to -0.39 of full scale on its negative side whatever the knobs (SET-A5, D1, E1, E5), the squares' positive side
@@ -324,6 +327,26 @@ and TB-303g are left out with their headers). This file says where each comes fr
   audio (oscillator, ladder, couplings, VCA) runs every core sample. Engine against the same model with the control
   every sample: 0.02 dB; against the reference over the recordings' notes: 0.05 dB mean, 0.2 dB at most
   (fit/cmpbuild.py, with the fitted constants).
+- `renderBlock()` (2026-12-22) is the engine's loop: `core()` and `ladder()` written out for the Cortex-M7, whose division
+  takes 14 cycles and is not pipelined; step by step they have ten a core sample (four pivots, five conductances, the
+  output's limit). The ladder by Cramer's rule: the upper three nodes with v1 given have the determinant E, the whole
+  system `det`, and one division gives 1 / E and 1 / det; the six `tanh(v)/v` are fractions n / d, one division over the
+  product of the d. The filter's state is in locals over the block. A frame has 144 divisions for 552 (168 while
+  an accent sounds). Measured on the modules (cycles a frame with notes over MIDI, 16ths at 120 BPM, before and
+  after):
+
+  | TB-303h | O_C T4.0 (600 MHz) | DSM (480 MHz) |
+  |---|---|---|
+  | saw | 44.1k -> 31.5k (-29 %) | 47.5k -> 35.1k (-26 %) |
+  | saw, every note accented | 44.1k -> 34.5k (-22 %) | 47.5k -> 38.2k (-20 %) |
+  | square | 47.7k -> 35.4k (-26 %) | 51.0k -> 38.9k (-24 %) |
+  | square, every note accented | 47.9k -> 38.2k (-20 %) | 51.1k -> 41.9k (-18 %) |
+
+  Without accents every character takes the same (TB-303d 39.5k before, TB-303e 43.4k on the T4.0); accented TB-303d
+  32.0k, TB-303e 35.3k, TB-303i 34.5k, TB-303j 35.4k with the saw. Before, D27's exponential ran at rest too.
+  Against `core()` and `ladder()` (`VA303_BLOCK` 0) over 250 random knob settings of TB-303d ... i -111 dB in the median,
+  -93 at worst; in double -300. At 25 ... 49 times the Overdrive with noise at the AUX input the two part, as the float
+  build parts from the double one there: the filter is chaotic, their levels are the same.
 
 ## Fitted values (`va303_tb303.h`, fit/runs/v5.txt)
 
@@ -920,6 +943,52 @@ in the accents' attack and course, behind on dinsync's band levels (0.1 dB, most
 (`cutPotTop`, `sqWidthOct` 0), TB-303i E765BAEF / 575C618D (saw / square; before: zxr F9CD29E0 / ED17C078, zxs
 7322C8E4 / D02C9346), 20.5k / 22.8k instructions a frame (saw / square; 25.6k at most), -22.9 / -24.7 LUFS; the app
 13.8 KB, four flash sectors.
+
+## TB-303j (`va303_tb303j.h`)
+
+TB-303h with the accent of a second TB-303, acidvoice.com's accent test (Cutoff 100 / 60 / 0 %, Reso 100 / 100 / 0 %,
+Accent 100 %; `fit/acidvoice.py` on the branch `va303`), 2026-12-22:
+- **The hold** (`accHold` 125 ms): that unit's accented steps sound to the step's end, 10 ... 13 dB under their start,
+  where the voice was 64 ... 70 dB down: the 303's sequencer holds the accent for the step. A voice without steps takes
+  the gate's length for the rest of the step (a 303's gate is half of it): the accent, its sweep, its share of the amp and
+  the short decay go on as long as the gate was on since its last trigger, at most `accHold`, or up to the next note.
+  On the test the same as an endless hold (within 0.02 dB).
+- **The recording's full scale:** its accents clip there (0.1 ... 0.6 % of the accented steps' samples). A fit that left
+  this out made an output limit of one side of it (`satAsym` 0.90 -> 0.32), at 0.2 ... 0.3 dB on dinsync's notes; with
+  the model's renders clipped at the same level that limit goes away. So it is the recorder's, not the 303's.
+- **The fit** (`fit/fit_accent.py`, `fit/runs/tb303j.txt` on the branch): the accent's eleven constants on the accented steps, the plain ones weighed twice, Cutoff matched on the
+  plain notes (0.96 / 0.61 / 0.35 of the Devil Fish's range, 0.57 of the 303's at 60 %); everything else TB-303h's. The
+  sweep stays (all within 14 %), the accent into the amp changes: `accVca` 5.7 -> 4.2 over a softer, higher threshold
+  (0.69 -> 0.77, the knee 0.095 -> 0.17), falling with 124 ms (160). An OTA's limit in front of the VCA, tried as well,
+  went to 0.
+
+| mean dB: acidvoice's accented steps at Cutoff 100 / 60 / 0 % | TB-303h | TB-303i | TB-303h, held | TB-303j |
+|---|---|---|---|---|
+| Cutoff matched, the model clipped as the recording | 6.8 / 6.0 / 4.7 | 7.5 / 6.5 / 4.4 | 3.9 / 4.0 / 3.9 | 3.4 / 3.5 / 3.6 |
+| Cutoff matched, not clipped | 7.3 / 7.3 / 5.3 | 8.1 / 7.8 / 4.9 | | 3.9 / 5.3 / 4.4 |
+| Cutoff 100 % at the 303's stop, clipped | 8.6 | 8.4 | | 6.1 |
+| the plain steps (matched, not clipped) | 3.2 / 2.5 / 1.5 | 3.4 / 2.5 / 1.5 | | 3.2 / 2.6 / 1.5 |
+| dinsync's accented / plain notes | 1.00 / 1.27 | 1.11 / 1.35 | 1.00 / 1.27 | 0.98 / 1.27 |
+
+Most of it is the hold: TB-303h's constants with it alone come to 3.9 / 4.0 / 3.9 dB, the fit takes another 0.3 ... 0.6.
+
+At the 303's stop that unit's resonance is higher than the characters' (3.3 kHz against 1.75, "The filter"), so the
+first column gains less there. One unit, one tempo, three clips: the hold is the 303's, the constants that unit's.
+
+## test_qemu (2026-12-22, `renderBlock()`, TB-303j)
+
+| character | saw: insn a frame / LUFS / CRC | square: insn / LUFS / CRC |
+|---|---|---|
+| TB-303d | 16882 / -21.5 / AA5D8890 | 18471 / -23.3 / 24B4E7A0 |
+| TB-303e | 16886 / -21.7 / 702296D6 | 18476 / -23.5 / 1EFC69EE |
+| TB-303h (default) | 16921 / -22.1 / 503221CB | 18512 / -24.0 / 6A96F142 |
+| TB-303i | 16921 / -21.7 / A7F585A5 | 18555 / -23.9 / A7ABC1E2 |
+| TB-303j (no accent in the test: TB-303h) | 16922 / -22.1 / 503221CB | 18514 / -24.0 / 6A96F142 |
+| every note accented: TB-303h / TB-303j | 17833 / -22.2 / 0FC81FC6 | 18705 / -21.5 / 67285069 (TB-303j, saw) |
+| AUX (TB-303h) | 17189 / -29.6 / A32D209C | |
+| Overdrive 0.5 / 1 | 16947 / -10.4 / 24538EF3 | 16769 / -5.2 / 07937971 (1, saw) |
+| Muffler SOFT / HARD | 17592 / -22.1 / 503221CB | 17596 / -22.1 / 76EC98C1 (HARD, saw) |
+| BassMod ON | 17256 / -20.6 / 6EBEBC23 | |
 
 ## test_qemu (2026-11-08, after the review: `fit/qemu_chars.sh`)
 

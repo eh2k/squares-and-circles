@@ -18,7 +18,7 @@ V/OCT    C           D           D -> F      note 0
 
 | Knob | Range | Default | |
 |---|---|---|---|
-| #PAT | 0 ... 99 | 2 | pattern. Shorter patterns (4, 5, 8, 10, 12 steps) are repeated to fill 16 |
+| #PAT | 0 ... 99 | 2 | pattern (of an own bank: 0 to its last). Shorter patterns (4, 5, 8, 10, 12 steps) are repeated to fill 16 |
 | #SHFT | -16 ... 16 | 0 | rotate: at +1 the 16th step plays first, at -1 the 2nd |
 | #LEN | 0 ... 16 | 16 | number of steps played from the rotated start. 0 mutes all outputs |
 | #GATE | 1 ... 6 | 3 | gate length in sixths of a step (like the 303's six clock pulses per 16th). 6 ties notes |
@@ -29,6 +29,20 @@ The display shows the pattern in two rows of eight: filled circle = note, open c
 dash = rest. The running step has a ring inside. Below is a piano with the current note and `-S` / `-A` for slide
 and accent.
 
+## Own patterns
+
+The web app's **303 Patterns** editor (module page, Extras; or SEQ/303-Patterns in the emulator's list) edits a bank of
+up to 128 patterns: per step the note (C1 ... D5) or a rest, accent and slide, and the pattern's length (1 to 16
+steps). The emulator plays it with SEQ/303-Patterns on track 1 and SYNTH/VA-303 on track 2 (TRIG-INPUT `$1MIDI`); a
+step changed is heard from its next turn. It starts with the built-in patterns, or with the module's bank when it has
+one; the knobs of VA-303's first page are beside the outputs, and [4/4 kick] adds DRUMS/VA909-BD on track 3, on
+the steps 1, 5, 9 and 13. [Save .mid] saves the bank as a MIDI file (the
+patterns one after the other, as MIDI-OUT plays them), [Load .mid] loads such a file back as it was, and the notes of
+any other MIDI file as patterns after the last: on the grid of 16ths, a pattern per bar, the highest note of a step,
+velocity over 100 an accent, a note lasting into the next one a slide. [Flash to module] writes the bank as the extra
+`303PATTERNS` (without a module: the file, which [Load .mid] takes too), and the module restarts. With it, #PAT chooses from that bank instead of the built-in patterns; Remove
+Extras deletes it, and the built-in ones are back.
+
 ## Inputs and outputs
 
 - CLOCK-SOURCE: `CLK` (internal, T1 or MIDI as set in the menu) or a trigger input with one pulse per step. One
@@ -37,7 +51,7 @@ and accent.
   clock restart (MIDI start, first pulse after a pause); the notes of another track (V/OCT-INPUT `$<n>MIDI`) don't.
 - V/OCT-INPUT with QUANTIZER/ROOT, TRANSPOSE and FINE transposes the pattern. MIDI notes on the track's channel
   transpose too (note 60 = no change), and with V/OCT-INPUT `$<n>MIDI` the notes of track n in place of the CV:
-  with [MIDI/Chords](../../MIDI/Chords/README.md) there the pattern follows the chords' roots, in A with
+  with MIDI/Chords there the pattern follows the chords' roots, in A with
   i-VI-III-VII (A3, F3, C4, G3) by -3, -7, 0 and -5 semitones.
 - QUANTIZER: the pattern note plus that transposition is quantized, so the line stays in the scale (QUANTIZER
   AEOL, ROOT A with the chords in A). A note midway between two tones of the scale (each semitone outside a
